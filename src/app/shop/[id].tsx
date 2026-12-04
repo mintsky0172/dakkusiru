@@ -180,8 +180,10 @@ const PackDetailScreen = () => {
     if (!pack || acquisitionPending.current) return;
 
     if (pack.ownStatus === "owned") {
-      Alert.alert("이 팩 사용하기:", pack.id);
-      // TODO: 나중엔 editor 쪽으로 연결
+      router.push({
+        pathname: "/new",
+        params: { packId: pack.id, packKind: pack.kind },
+      });
       return;
     }
 

@@ -60,6 +60,10 @@ test('catalog survives missing or unreachable popularity RPC without inventing c
   assert.equal((await api.fetchShopPacksFromSupabase())[0].acquisitionCount, 0);
   failure = null;
   assert.equal((await api.fetchShopPacksFromSupabase())[0].acquisitionCount, 5);
+  for (const aiUsed of [undefined, null, false, true]) {
+    rows[0].ai_used = aiUsed;
+    assert.equal((await api.fetchShopPacksFromSupabase())[0].aiUsed, aiUsed ?? null);
+  }
 });
 
 test('billing readiness works with the React Native AbortSignal polyfill and cleans up timers', async () => {

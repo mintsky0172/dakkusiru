@@ -78,8 +78,10 @@ export function adapterFor(db, r2, bucket) {
         const head = await ownedHead(o.key, j.token);
         if (!head || head.ContentLength !== o.size || head.Metadata?.['output-sha256'] !== o.outputHash) throw new Error(`업로드 확인 실패: ${o.key}`);
       }
-      const pack = checked(await db.from('shop_packs').select('id, thumbnail_path').eq('id', j.pack.id).single());
+      const packFields = j.pack.ai_used === undefined ? 'id, thumbnail_path' : 'id, thumbnail_path, ai_used';
+      const pack = checked(await db.from('shop_packs').select(packFields).eq('id', j.pack.id).single());
       if (pack.thumbnail_path !== j.pack.thumbnail_path) throw new Error('팩 경로 확인 실패');
+      if (j.pack.ai_used !== undefined && pack.ai_used !== j.pack.ai_used) throw new Error('팩 AI 사용 여부 확인 실패');
       const rows = await pages(db, 'shop_pack_items', 'id, image_path, preview_image_path', q => q.eq('pack_id', j.pack.id));
       if (rows.length !== j.items.length || j.items.some(i => !rows.some(r => r.id === i.id && r.image_path === i.image_path && r.preview_image_path === i.preview_image_path))) throw new Error('DB 아이템 확인 실패');
     },

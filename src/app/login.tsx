@@ -33,10 +33,7 @@ const LoginScreen = () => {
       const result = await signup(email.trim(), password);
 
       if (result.needsEmailConfirmation) {
-        Alert.alert(
-          "가입 완료",
-          "이메일 확인 후 로그인해 주세요.",
-        );
+        Alert.alert("가입 완료", "이메일 확인 후 로그인해 주세요.");
         return;
       }
 
@@ -53,10 +50,7 @@ const LoginScreen = () => {
   return (
     <Screen>
       <View style={styles.container}>
-        <AppText variant="h1">로그인</AppText>
-        <AppText variant="caption" style={styles.description}>
-          관리자 팩 등록을 위해 로그인해주세요.
-        </AppText>
+        <AppText variant="h1" style={styles.title}>로그인</AppText>
 
         <TextInput
           value={email}
@@ -101,6 +95,10 @@ const styles = StyleSheet.create({
   container: {
     paddingTop: spacing.xl,
   },
+  title: {
+    marginBottom: spacing.md,
+  },
+  
   description: {
     marginTop: spacing.xs,
     marginBottom: spacing.xl,

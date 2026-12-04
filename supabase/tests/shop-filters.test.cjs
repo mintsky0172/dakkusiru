@@ -20,7 +20,7 @@ const packs = [
   { id: 'free-background', title: '가 배경', kind: 'background', category: 'emotion', status: 'free', ownStatus: 'owned', acquisitionCount: 3, createdAt: '2026-10-02' },
   { id: 'other-sticker', title: '다 스티커', kind: 'sticker', category: 'cute', status: 'free', ownStatus: 'owned', tags: ['Blue'], acquisitionCount: 1, createdAt: '2026-10-03' },
 ];
-const defaults = { kind: 'all', category: 'all', search: '', freeOnly: false };
+const defaults = { kind: 'all', category: 'all', search: '', freeOnly: false, excludeAi: false };
 const ids = values => values.map(pack => pack.id);
 
 test('free-only uses catalog status, includes owned free packs, and toggles off without mutation', () => {
@@ -42,4 +42,20 @@ test('all sort modes operate on the free-only results', () => {
   assert.deepEqual(ids(sortShopPacks(filtered, 'name')), ['free-background', 'free-sticker', 'other-sticker']);
   assert.deepEqual(ids(sortShopPacks(filtered, 'popular')), ['free-background', 'free-sticker', 'other-sticker']);
   assert.deepEqual(ids(sortShopPacks(filtered, 'latest')), ['other-sticker', 'free-background', 'free-sticker']);
+});
+
+test('AI exclusion hides marked packs and keeps unverified and legacy packs', () => {
+  const catalog = [
+    { ...packs[0], aiUsed: true },
+    { ...packs[1], aiUsed: false },
+    { ...packs[2], aiUsed: null },
+    packs[3],
+  ];
+  assert.deepEqual(ids(filterShopPacks(catalog, defaults)), ids(catalog));
+  assert.deepEqual(ids(filterShopPacks(catalog, { ...defaults, excludeAi: true })), [
+    'paid-owned', 'free-background', 'other-sticker',
+  ]);
+  assert.deepEqual(ids(filterShopPacks(catalog, {
+    ...defaults, excludeAi: true, freeOnly: true, kind: 'sticker', category: 'deco', search: 'pink',
+  })), []);
 });

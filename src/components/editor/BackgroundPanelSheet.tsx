@@ -1,6 +1,6 @@
 import { StyleSheet, View } from "react-native";
 import { FlashList } from "@shopify/flash-list";
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { BackgroundItem } from "../../types/backgroundPanel";
 import SimpleBottomSheet from "../common/SimpleBottomSheet";
 import BottomSheetHeader from "../common/BottomSheetHeader";
@@ -32,6 +32,7 @@ const categories: { label: string; value: CategoryFilter }[] = [
 
 interface BackgroundPanelSheetProps {
   visible: boolean;
+  initialPackId?: string;
   onClose: () => void;
   selectedBackgroundId?: string | null;
   onSelectBackground: (item: BackgroundItem) => void;
@@ -39,6 +40,7 @@ interface BackgroundPanelSheetProps {
 
 const BackgroundPanelSheet = ({
   visible,
+  initialPackId,
   onClose,
   selectedBackgroundId,
   onSelectBackground,
@@ -46,6 +48,7 @@ const BackgroundPanelSheet = ({
   const [selectedCategory, setSelectedCategory] =
     useState<CategoryFilter>("all");
   const [selectedPack, setSelectedPack] = useState<BackgroundPack | null>(null);
+  const focusedPackId = useRef<string | null>(null);
   const ownedPackIds = usePurchaseStore((state) => state.ownedPackIds);
   const isLoaded = usePurchaseStore((state) => state.isLoaded);
   const loadOwnedPackIds = usePurchaseStore((state) => state.loadOwnedPackIds);
@@ -78,6 +81,15 @@ const BackgroundPanelSheet = ({
     );
   }, [ownedBackgroundPacks, selectedCategory]);
 
+  useEffect(() => {
+    if (!visible || !initialPackId || focusedPackId.current === initialPackId) return;
+    const target = ownedBackgroundPacks.find((pack) => pack.id === initialPackId);
+    if (!target) return;
+    focusedPackId.current = initialPackId;
+    setSelectedCategory("all");
+    setSelectedPack(target);
+  }, [visible, initialPackId, ownedBackgroundPacks]);
+
   const selectedPackBackgrounds = useMemo(
     () =>
       (selectedPack?.previewBackgrounds ?? []).map(
@@ -103,6 +115,7 @@ const BackgroundPanelSheet = ({
   }, [selectedPackBackgrounds]);
 
   const handleClose = () => {
+    focusedPackId.current = initialPackId ?? null;
     setSelectedPack(null);
     onClose();
   };

@@ -37,6 +37,7 @@ interface BasePack {
   thumbnailSource?: any;
   isNew?: boolean;
   isActive?: boolean;
+  aiUsed?: boolean | null;
   createdAt?: string;
   acquisitionCount?: number;
   description?: string;
@@ -77,6 +78,7 @@ export interface RemoteShopPack {
   description: string | null;
   is_new: boolean;
   is_active?: boolean | null;
+  ai_used?: boolean | null;
   shop_pack_items?: RemotePackItem[];
   tags?: string[] | null;
 }

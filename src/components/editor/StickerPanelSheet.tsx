@@ -1,6 +1,6 @@
 import { StyleSheet, View } from "react-native";
 import { FlashList } from "@shopify/flash-list";
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import SimpleBottomSheet from "../common/SimpleBottomSheet";
 import BottomSheetHeader from "../common/BottomSheetHeader";
 import IconButton from "../common/IconButton";
@@ -31,18 +31,21 @@ const categories: { label: string; value: CategoryFilter }[] = [
 
 interface StickerPanelSheetProps {
   visible: boolean;
+  initialPackId?: string;
   onClose: () => void;
   onSelectSticker: (payload: { stickerId: string; imageSource?: any }) => void;
 }
 
 const StickerPanelSheet = ({
   visible,
+  initialPackId,
   onClose,
   onSelectSticker,
 }: StickerPanelSheetProps) => {
   const [selectedCategory, setSelectedCategory] =
     useState<CategoryFilter>("all");
   const [selectedPack, setSelectedPack] = useState<StickerPack | null>(null);
+  const focusedPackId = useRef<string | null>(null);
   const [recentlyAddedStickerId, setRecentlyAddedStickerId] = useState<
     string | null
   >(null);
@@ -78,6 +81,15 @@ const StickerPanelSheet = ({
   }, [ownedStickerPacks, selectedCategory]);
 
   useEffect(() => {
+    if (!visible || !initialPackId || focusedPackId.current === initialPackId) return;
+    const target = ownedStickerPacks.find((pack) => pack.id === initialPackId);
+    if (!target) return;
+    focusedPackId.current = initialPackId;
+    setSelectedCategory("all");
+    setSelectedPack(target);
+  }, [visible, initialPackId, ownedStickerPacks]);
+
+  useEffect(() => {
     prefetchImageSources(filteredPacks.map((pack) => pack.thumbnailSource));
   }, [filteredPacks]);
 
@@ -91,6 +103,7 @@ const StickerPanelSheet = ({
   }, [selectedPack]);
 
   const handleClose = () => {
+    focusedPackId.current = initialPackId ?? null;
     setSelectedPack(null);
     onClose();
   };

@@ -133,6 +133,7 @@ const AdminPackFormScreen = () => {
   const [coinPrice, setCoinPrice] = useState("1000");
   const [description, setDescription] = useState("");
   const [isActive, setIsActive] = useState(true);
+  const [aiUsage, setAiUsage] = useState<"unknown" | "used" | "unused">("unknown");
   const [thumbnailBase64, setThumbnailBase64] = useState<string | null>(null);
   const [thumbnailPreviewUri, setThumbnailPreviewUri] = useState<string | null>(
     null,
@@ -204,6 +205,7 @@ const AdminPackFormScreen = () => {
     setCoinPrice(String(editingPack.coinPrice ?? 1000));
     setDescription(editingPack.description ?? "");
     setIsActive(editingPack.isActive ?? true);
+    setAiUsage(editingPack.aiUsed == null ? "unknown" : editingPack.aiUsed ? "used" : "unused");
     setTags(editingPack.tags ?? []);
     setExistingItems(editingPackItems);
     setExpandedExistingItemIds([]);
@@ -706,6 +708,7 @@ const AdminPackFormScreen = () => {
         thumbnailPath,
         description: description.trim() || null,
         isActive,
+        aiUsed: aiUsage === "unknown" ? null : aiUsage === "used",
         tags,
       });
 
@@ -1024,6 +1027,22 @@ const AdminPackFormScreen = () => {
             />
           </AdminFieldGroup>
         ) : null}
+
+        <AdminFieldGroup
+          label="AI 사용 여부"
+          description="팩의 에셋을 만드는 데 생성형 AI를 사용했는지 선택하세요."
+          style={styles.group}
+        >
+          <AdminSegmentedButtons
+            value={aiUsage}
+            options={[
+              { label: "미확인", value: "unknown" },
+              { label: "사용", value: "used" },
+              { label: "미사용", value: "unused" },
+            ]}
+            onChange={setAiUsage}
+          />
+        </AdminFieldGroup>
 
         <AdminFieldGroup
           label="활성화 여부"

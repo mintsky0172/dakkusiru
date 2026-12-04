@@ -75,6 +75,7 @@ const ShopScreen = () => {
   const { search } = useLocalSearchParams<{ search?: string | string[] }>();
   const [searchQuery, setSearchQuery] = useState("");
   const [freeOnly, setFreeOnly] = useState(false);
+  const [excludeAi, setExcludeAi] = useState(false);
 
   const loadCoins = useCoinStore((state) => state.loadCoins);
   const [selectedKind, setSelectedKind] = useState<PackKindFilter>("all");
@@ -129,9 +130,9 @@ const ShopScreen = () => {
 
   const filteredPacks = useMemo(
     () => filterShopPacks(resolvedPacks, {
-      kind: selectedKind, category: selectedCategory, search: searchQuery, freeOnly,
+      kind: selectedKind, category: selectedCategory, search: searchQuery, freeOnly, excludeAi,
     }),
-    [resolvedPacks, selectedCategory, selectedKind, searchQuery, freeOnly],
+    [resolvedPacks, selectedCategory, selectedKind, searchQuery, freeOnly, excludeAi],
   );
 
   const sortedPacks = useMemo(
@@ -156,7 +157,6 @@ const ShopScreen = () => {
   useEffect(() => {
     setCurationPackIds(
       shufflePacks(resolvedPacks)
-        .slice(0, CURATION_PACK_COUNT)
         .map((pack) => pack.id),
     );
   }, [resolvedPackIdKey]);
@@ -166,8 +166,9 @@ const ShopScreen = () => {
 
     return curationPackIds
       .map((packId) => packsById.get(packId))
-      .filter((pack): pack is ShopPack => Boolean(pack));
-  }, [curationPackIds, resolvedPacks]);
+      .filter((pack): pack is ShopPack => pack !== undefined && (!excludeAi || pack.aiUsed !== true))
+      .slice(0, CURATION_PACK_COUNT);
+  }, [curationPackIds, resolvedPacks, excludeAi]);
 
   useEffect(() => {
     let isCancelled = false;
@@ -318,12 +319,24 @@ const ShopScreen = () => {
                   accessibilityRole="checkbox"
                   accessibilityLabel="무료만"
                   accessibilityState={{ checked: freeOnly }}
-                  style={styles.freeOnlyButton}
+                  style={styles.filterButton}
                 >
                   <View style={[styles.checkbox, freeOnly && styles.checkboxChecked]}>
                     {freeOnly ? <Check size={16} color={colors.text.inverse} strokeWidth={3} /> : null}
                   </View>
                   <AppText variant="body">무료만</AppText>
+                </Pressable>
+                <Pressable
+                  onPress={() => setExcludeAi((value) => !value)}
+                  accessibilityRole="checkbox"
+                  accessibilityLabel="AI 생성 팩 제외"
+                  accessibilityState={{ checked: excludeAi }}
+                  style={styles.filterButton}
+                >
+                  <View style={[styles.checkbox, excludeAi && styles.checkboxChecked]}>
+                    {excludeAi ? <Check size={16} color={colors.text.inverse} strokeWidth={3} /> : null}
+                  </View>
+                  <AppText variant="body">AI 생성 팩 제외</AppText>
                 </Pressable>
                 <Pressable
                   onPress={() => setIsSortMenuVisible(true)}
@@ -346,7 +359,9 @@ const ShopScreen = () => {
               {searchQuery ? "검색 결과가 없어요." : "조건에 맞는 팩이 없어요."}
             </AppText>
             <AppText variant="caption" style={styles.emptyDescription}>
-              {searchQuery
+              {excludeAi
+                ? "AI 생성 팩 제외 필터를 해제하거나 검색 또는 분류 조건을 바꿔 보세요."
+                : searchQuery
                 ? "다른 검색어를 입력해 보세요."
                 : freeOnly
                   ? "무료만 필터를 해제하거나 다른 카테고리를 선택해 보세요."
@@ -452,7 +467,7 @@ const styles = StyleSheet.create({
     columnGap: spacing.md,
     maxWidth: "100%",
   },
-  freeOnlyButton: {
+  filterButton: {
     flexDirection: "row",
     alignItems: "center",
     gap: spacing.xs,

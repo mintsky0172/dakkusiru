@@ -88,6 +88,7 @@ export async function fetchShopPacksFromSupabase(params?: {
         : undefined,
       isNew: isPackCreatedRecently(pack.created_at ?? pack.updated_at),
       isActive: pack.is_active ?? true,
+      aiUsed: pack.ai_used ?? null,
       createdAt: pack.created_at ?? undefined,
       acquisitionCount: counts ? counts.get(pack.id) ?? 0 : undefined,
       description: pack.description ?? undefined,

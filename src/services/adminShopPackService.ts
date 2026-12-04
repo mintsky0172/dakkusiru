@@ -29,6 +29,7 @@ export interface UpsertAdminPackParams {
   description?: string | null;
   isNew?: boolean;
   isActive?: boolean;
+  aiUsed: boolean | null;
   sortOrder?: number;
   tags?: string[];
 }
@@ -126,6 +127,7 @@ export async function upsertAdminPack(params: UpsertAdminPackParams) {
     is_new: params.isNew ?? false,
     sort_order: params.sortOrder ?? 0,
     is_active: params.isActive ?? true,
+    ai_used: params.aiUsed,
     updated_at: new Date().toISOString(),
     tags: params.tags ?? [],
   });

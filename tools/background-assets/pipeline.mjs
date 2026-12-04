@@ -43,6 +43,7 @@ export function validateManifest(manifest, categories) {
     if (p.status === 'priced' && (!Number.isSafeInteger(p.coin_price) || p.coin_price < 0)) throw new Error('유료 팩 coin_price는 0 이상의 정수여야 합니다.');
     if (p.tags !== undefined && (!Array.isArray(p.tags) || p.tags.some(t => typeof t !== 'string'))) throw new Error('tags는 문자열 배열이어야 합니다.');
     if (p.is_active !== undefined && typeof p.is_active !== 'boolean') throw new Error('is_active는 boolean이어야 합니다.');
+    if (p.ai_used != null && typeof p.ai_used !== 'boolean') throw new Error('ai_used는 boolean 또는 null이어야 합니다.');
     for (const key of ['allow_nonstandard_height', 'include_subcategory_tag', 'preserve_file_names']) {
       if (p[key] !== undefined && typeof p[key] !== 'boolean') throw new Error(`${key}는 boolean이어야 합니다.`);
     }
@@ -132,6 +133,7 @@ export function buildRegistration(pack, token, kind = 'background') {
   return { token, phase: 'pending', objects,
     pack: { id: pack.id, kind, title: pack.title.trim(), category: pack.category,
       status: pack.status, coin_price: pack.status === 'priced' ? pack.coin_price : null,
+      ...(pack.ai_used !== undefined ? { ai_used: pack.ai_used } : {}),
       thumbnail_path: objects[0].key, description: pack.description ?? null, is_new: false,
       sort_order: pack.sort_order ?? 0, is_active: false, updated_at: new Date().toISOString(),
       tags: [...new Set([...(pack.tags ?? []), ...(pack.include_subcategory_tag === false ? [] : [pack.subcategory])])] },

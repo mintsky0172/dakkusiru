@@ -43,6 +43,7 @@ archive, `.state`, `.cache`는 Git에서 제외됩니다. manifest에는 비밀�
 - `subcategory`: 영문 소문자·숫자·하이픈으로 지정합니다. DB에 새 필드를 만들지 않고
   기존 `tags` 배열에 이 값을 추가하며 archive 분류에도 사용합니다.
 - `status`: `free` 또는 `priced`. 유료는 0 이상의 정수 `coin_price` 필수. 무료 DB 가격은 null.
+- `ai_used`: 생성형 AI를 사용했으면 `true`, 사용하지 않았으면 `false`, 미확인은 `null` 또는 생략. AI 생성 준비 도구는 `true`를 기록합니다.
 - `description`, `tags`, `is_active`(기본 true), `sort_order`(기본 0): 선택.
 - `items`: 등록할 이미지 목록. `file`은 **inbox 기준 상대 경로**입니다.
   선택 필드 `name`, `background_color`(`#RRGGBB`/`#RRGGBBAA`). 배열 순서가 DB `sort_order`입니다.

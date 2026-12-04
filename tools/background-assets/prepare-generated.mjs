@@ -19,7 +19,7 @@ export async function prepareGenerated(config, root, { kind = 'background', prep
   const categories = [...section.matchAll(/["']([^"']+)["']/g)].map(m => m[1]);
   const p = config.pack;
   if (p.items || p.thumbnail) throw new Error('items와 thumbnail은 보조 도구가 생성합니다.');
-  const pack = { ...p, status: p.status ?? 'free', items: config.images.map((image, index) => ({
+  const pack = { ...p, ai_used: true, status: p.status ?? 'free', items: config.images.map((image, index) => ({
     file: `${p.id}/${index + 1}.png`, name: image.name ?? `${p.title} ${index + 1}`,
     background_color: image.background_color ?? null
   })) };

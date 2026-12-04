@@ -24,20 +24,25 @@ import BackgroundPanelSheet from "../components/editor/BackgroundPanelSheet";
 import { pickImageFromLibrary } from "../utils/pickImageFromLibrary";
 import { CanvasPhoto } from "../types/editor";
 import PhotoCropModal from "../components/editor/PhotoCropModal";
+import { PackKind } from "../types/shop";
 
 interface EditorScreenProps {
   mode: "new" | "edit";
   dakkuId?: string;
+  initialPackId?: string;
+  initialPackKind?: PackKind;
 }
 
 function createDakkuId() {
   return `local-${Date.now()}-${Math.random().toString(36).slice(2)}`;
 }
 
-const EditorScreen = ({ mode, dakkuId }: EditorScreenProps) => {
-  const [isStickerSheetVisible, setIsStickerSheetVisible] = useState(false);
+const EditorScreen = ({ mode, dakkuId, initialPackId, initialPackKind }: EditorScreenProps) => {
+  const [isStickerSheetVisible, setIsStickerSheetVisible] = useState(
+    Boolean(initialPackId && initialPackKind === "sticker"),
+  );
   const [isBackgroundSheetVisible, setIsBackgroundSheetVisible] =
-    useState(false);
+    useState(Boolean(initialPackId && initialPackKind === "background"));
   const [currentDakkuId, setCurrentDakkuId] = useState<string>(
     dakkuId ?? createDakkuId(),
   );
@@ -388,6 +393,7 @@ const EditorScreen = ({ mode, dakkuId }: EditorScreenProps) => {
 
         <StickerPanelSheet
           visible={isStickerSheetVisible}
+          initialPackId={initialPackKind === "sticker" ? initialPackId : undefined}
           onClose={() => setIsStickerSheetVisible(false)}
           onSelectSticker={({ stickerId, imageSource }) => {
             addSticker({ stickerId, imageSource });
@@ -396,6 +402,7 @@ const EditorScreen = ({ mode, dakkuId }: EditorScreenProps) => {
 
         <BackgroundPanelSheet
           visible={isBackgroundSheetVisible}
+          initialPackId={initialPackKind === "background" ? initialPackId : undefined}
           onClose={() => setIsBackgroundSheetVisible(false)}
           selectedBackgroundId={background?.id ?? null}
           onSelectBackground={(item) => {

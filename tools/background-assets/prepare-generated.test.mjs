@@ -31,6 +31,7 @@ test('local preparation resizes exactly, keeps source and existing manifest, and
   assert.deepEqual(await readFile(source), original);
   const manifest = JSON.parse(await readFile(join(home, 'manifest.json'), 'utf8'));
   assert.deepEqual(manifest.packs[0], old); assert.equal(manifest.packs[1].status, 'free');
+  assert.equal(manifest.packs[1].ai_used, true);
   assert.equal(manifest.packs[1].items[0].file, 'new-pack/1.png');
   assert.equal((await sharp(result.previewPath).metadata()).width, 240);
 });
