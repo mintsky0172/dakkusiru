@@ -1,5 +1,6 @@
-import { Alert, StyleSheet, TextInput, View } from "react-native";
-import React, { useState } from "react";
+import { Alert, Image, Platform, Pressable, StyleSheet, TextInput, View } from "react-native";
+import React, { useEffect, useState } from "react";
+import * as AppleAuthentication from "expo-apple-authentication";
 import { useAuthStore } from "../store/authStore";
 import { router } from "expo-router";
 import Screen from "../components/common/Screen";
@@ -10,11 +11,35 @@ import { radius, spacing } from "../constants/spacing";
 
 const LoginScreen = () => {
   const login = useAuthStore((state) => state.login);
+  const loginWithApple = useAuthStore((state) => state.loginWithApple);
   const signup = useAuthStore((state) => state.signup);
   const isLoading = useAuthStore((state) => state.isLoading);
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [appleSignInAvailable, setAppleSignInAvailable] = useState(false);
+
+  useEffect(() => {
+    if (Platform.OS !== "ios") return;
+    let active = true;
+    void AppleAuthentication.isAvailableAsync()
+      .then((available) => {
+        if (active) setAppleSignInAvailable(available);
+      })
+      .catch(() => undefined);
+    return () => { active = false; };
+  }, []);
+
+  const handleAppleLogin = async () => {
+    try {
+      if (await loginWithApple()) router.back();
+    } catch (error) {
+      Alert.alert(
+        "Apple 로그인 실패",
+        error instanceof Error ? error.message : "로그인 중 오류가 발생했어요.",
+      );
+    }
+  };
 
   const handleLogin = async () => {
     try {
@@ -72,6 +97,25 @@ const LoginScreen = () => {
         />
 
         <View style={styles.buttonGroup}>
+          {appleSignInAvailable ? (
+            <Pressable
+              accessibilityLabel="Apple로 로그인"
+              accessibilityRole="button"
+              accessibilityState={{ disabled: isLoading }}
+              disabled={isLoading}
+              onPress={handleAppleLogin}
+              style={({ pressed }) => [
+                styles.appleButton,
+                (pressed || isLoading) && styles.appleButtonDimmed,
+              ]}
+            >
+              <Image
+                source={require("../../assets/icons/apple-sign-in.png")}
+                style={styles.appleButtonImage}
+                accessible={false}
+              />
+            </Pressable>
+          ) : null}
           <AppButton
             label={isLoading ? "로그인 중..." : "로그인"}
             onPress={handleLogin}
@@ -118,5 +162,18 @@ const styles = StyleSheet.create({
   buttonGroup: {
     marginTop: spacing.md,
     gap: spacing.sm,
+  },
+  appleButton: {
+    alignSelf: "center",
+    height: 44,
+    width: 44,
+    borderRadius: radius.round,
+  },
+  appleButtonImage: {
+    height: "100%",
+    width: "100%",
+  },
+  appleButtonDimmed: {
+    opacity: 0.5,
   },
 });

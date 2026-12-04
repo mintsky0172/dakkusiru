@@ -145,3 +145,78 @@ test('guest session coalescing, retryable transfer, legacy exclusion and offline
   await api.cacheAccountPackIds('account', ['new']);
   assert.deepEqual(await api.readCachedAccountPackIds('other-account'), []);
 });
+
+test('Apple login binds the nonce and guest transfer to the selected Apple account', async () => {
+  const calls = [];
+  let canceled = false;
+  const api = load('services/authService.ts', {
+    'expo-apple-authentication': {
+      AppleAuthenticationScope: { EMAIL: 1 },
+      signInAsync: async request => {
+        calls.push(['apple', request.nonce]);
+        if (canceled) throw Object.assign(new Error('canceled'), { code: 'ERR_REQUEST_CANCELED' });
+        return { user: 'apple-subject', identityToken: 'apple-token', email: null };
+      },
+    },
+    'expo-crypto': {
+      CryptoDigestAlgorithm: { SHA256: 'SHA-256' },
+      randomUUID: () => 'raw-nonce',
+      digestStringAsync: async (algorithm, nonce) => {
+        assert.equal(algorithm, 'SHA-256');
+        assert.equal(nonce, 'raw-nonce');
+        return 'hashed-nonce';
+      },
+    },
+    '../lib/supabase': { supabase: { auth: {
+      signInWithIdToken: async credentials => {
+        calls.push(['supabase', credentials]);
+        return { data: { user: { id: 'account' } }, error: null };
+      },
+    } } },
+    './packAcquisitionService': { prepareGuestTransfer: async target => calls.push(['transfer', target]) },
+  });
+  assert.equal((await api.signInWithApple()).user.id, 'account');
+  assert.deepEqual(calls, [
+    ['apple', 'hashed-nonce'],
+    ['transfer', { appleSubject: 'apple-subject' }],
+    ['supabase', { provider: 'apple', token: 'apple-token', nonce: 'raw-nonce' }],
+  ]);
+  canceled = true;
+  calls.length = 0;
+  assert.equal(await api.signInWithApple(), null);
+  assert.deepEqual(calls, [['apple', 'hashed-nonce']]);
+});
+
+test('Apple guest transfer requires a matching Apple identity even with a private email', async () => {
+  let pending = null;
+  let user = { is_anonymous: true };
+  const calls = [];
+  const api = load('services/packAcquisitionService.ts', {
+    '@react-native-async-storage/async-storage': { default: {
+      getItem: async () => pending,
+      setItem: async (_key, value) => { pending = value; },
+      removeItem: async () => { pending = null; },
+    } },
+    '../lib/supabase': { supabase: {
+      auth: { getSession: async () => ({ data: { session: { user } } }) },
+      rpc: async (name, params) => {
+        calls.push([name, params]);
+        return { data: 'token', error: null };
+      },
+    } },
+    './localOwnedPackStorage': {},
+  });
+  await api.prepareGuestTransfer({ appleSubject: 'apple-subject' });
+  user = { email: 'relay@example.test', identities: [{ provider: 'google', id: 'apple-subject' }] };
+  await api.claimPendingGuestPacks();
+  user.identities = [{ provider: 'apple', id: 'different-subject' }];
+  await api.claimPendingGuestPacks();
+  assert.equal(calls.length, 1);
+  user.identities = [{ provider: 'apple', id: 'apple-subject' }];
+  await api.claimPendingGuestPacks();
+  await api.claimPendingGuestPacks();
+  assert.deepEqual(calls, [
+    ['prepare_guest_pack_transfer', undefined],
+    ['claim_guest_packs', { p_token: 'token' }],
+  ]);
+});

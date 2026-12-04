@@ -5,6 +5,9 @@ import { loadOwnedPackIdsFromLocal } from "./localOwnedPackStorage";
 const TRANSFER_KEY = "dakku_pending_guest_transfer";
 let guestRequest: Promise<void> | null = null;
 
+type GuestTransferTarget = { email: string } | { appleSubject: string };
+type PendingGuestTransfer = GuestTransferTarget & { token: string };
+
 export async function ensureShopSession() {
   const { data, error } = await supabase.auth.getSession();
   if (error) throw error;
@@ -21,24 +24,36 @@ export async function ensureShopSession() {
   return next.session;
 }
 
-export async function prepareGuestTransfer(email: string) {
-  const { data } = await supabase.auth.getSession();
+export async function prepareGuestTransfer(account: string | { appleSubject: string }) {
+  const { data, error: sessionError } = await supabase.auth.getSession();
+  if (sessionError) throw sessionError;
   if (!data.session?.user.is_anonymous) return;
   const { data: token, error } = await supabase.rpc("prepare_guest_pack_transfer");
   if (error) throw error;
-  await AsyncStorage.setItem(TRANSFER_KEY, JSON.stringify({ token, email: email.trim().toLowerCase() }));
+  const target = typeof account === "string" ? { email: account.trim().toLowerCase() } : account;
+  const pending: PendingGuestTransfer = { token, ...target };
+  await AsyncStorage.setItem(TRANSFER_KEY, JSON.stringify(pending));
 }
 
 export async function claimPendingGuestPacks() {
   const raw = await AsyncStorage.getItem(TRANSFER_KEY);
   if (!raw) return;
-  const pending = JSON.parse(raw);
+  const pending: PendingGuestTransfer = JSON.parse(raw);
   const { data } = await supabase.auth.getSession();
   const user = data.session?.user;
-  if (!user || user.is_anonymous || user.email?.toLowerCase() !== pending.email) return;
+  if (!user || user.is_anonymous) return;
+  const matchesAccount = "appleSubject" in pending
+    ? user.identities?.some((identity) =>
+        identity.provider === "apple" &&
+        (identity.id === pending.appleSubject || identity.identity_data?.sub === pending.appleSubject),
+      )
+    : user.email?.toLowerCase() === pending.email;
+  if (!matchesAccount) return;
   const { error } = await supabase.rpc("claim_guest_packs", { p_token: pending.token });
   if (error) throw new Error("보유 팩 병합을 완료하지 못했어요. 연결을 확인한 뒤 로그인 또는 다운로드를 다시 시도해 주세요.");
-  await AsyncStorage.removeItem(TRANSFER_KEY);
+  if (await AsyncStorage.getItem(TRANSFER_KEY) === raw) {
+    await AsyncStorage.removeItem(TRANSFER_KEY);
+  }
 }
 
 export async function loadAccountPackIds() {

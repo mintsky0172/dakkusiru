@@ -6,6 +6,7 @@ import { usePurchaseStore } from "./purchaseStore";
 import { useCoinStore } from "./coinStore";
 import {
   fetchMyProfile,
+  signInWithApple,
   signInWithEmail,
   signOut,
   signUpWithEmail,
@@ -28,6 +29,7 @@ interface AuthStore {
 
   initializeAuth: () => Promise<() => void>;
   login: (email: string, password: string) => Promise<void>;
+  loginWithApple: () => Promise<boolean>;
   signup: (
     email: string,
     password: string,
@@ -35,6 +37,13 @@ interface AuthStore {
   logout: () => Promise<void>;
   loadProfile: () => Promise<void>;
   isAdmin: () => boolean;
+}
+
+async function refreshSignedInAccount(loadProfile: AuthStore["loadProfile"]) {
+  await loadProfile();
+  await claimPendingGuestPacks();
+  await usePurchaseStore.getState().loadOwnedPackIds();
+  await useCoinStore.getState().loadCoins();
 }
 
 export const useAuthStore = create<AuthStore>((set, get) => ({
@@ -92,10 +101,23 @@ export const useAuthStore = create<AuthStore>((set, get) => ({
         user: data.user,
       });
 
-      await get().loadProfile();
-      await claimPendingGuestPacks();
-      await usePurchaseStore.getState().loadOwnedPackIds();
-      await useCoinStore.getState().loadCoins();
+      await refreshSignedInAccount(get().loadProfile);
+    } finally {
+      set({ isLoading: false });
+    }
+  },
+
+  loginWithApple: async () => {
+    if (get().isLoading) return false;
+    set({ isLoading: true });
+
+    try {
+      const data = await signInWithApple();
+      if (!data) return false;
+
+      set({ session: data.session, user: data.user });
+      await refreshSignedInAccount(get().loadProfile);
+      return true;
     } finally {
       set({ isLoading: false });
     }
@@ -115,10 +137,7 @@ export const useAuthStore = create<AuthStore>((set, get) => ({
       });
 
       if (signedInUser) {
-        await get().loadProfile();
-        await claimPendingGuestPacks();
-        await usePurchaseStore.getState().loadOwnedPackIds();
-        await useCoinStore.getState().loadCoins();
+        await refreshSignedInAccount(get().loadProfile);
       }
 
       return {

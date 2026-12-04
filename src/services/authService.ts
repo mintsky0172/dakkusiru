@@ -1,3 +1,5 @@
+import * as AppleAuthentication from "expo-apple-authentication";
+import { CryptoDigestAlgorithm, digestStringAsync, randomUUID } from "expo-crypto";
 import { supabase } from "../lib/supabase";
 import { prepareGuestTransfer } from "./packAcquisitionService";
 
@@ -10,6 +12,32 @@ export async function signInWithEmail(email: string, password: string) {
 
   if (error) throw error;
 
+  return data;
+}
+
+export async function signInWithApple() {
+  const nonce = randomUUID();
+  const hashedNonce = await digestStringAsync(CryptoDigestAlgorithm.SHA256, nonce);
+  const credential = await AppleAuthentication.signInAsync({
+    requestedScopes: [AppleAuthentication.AppleAuthenticationScope.EMAIL],
+    nonce: hashedNonce,
+  }).catch((error: unknown) => {
+    if (error instanceof Error && "code" in error && error.code === "ERR_REQUEST_CANCELED") return null;
+    throw error;
+  });
+
+  if (!credential) return null;
+  if (!credential.identityToken) {
+    throw new Error("Apple 인증 정보를 받지 못했어요. 다시 시도해 주세요.");
+  }
+
+  await prepareGuestTransfer({ appleSubject: credential.user });
+  const { data, error } = await supabase.auth.signInWithIdToken({
+    provider: "apple",
+    token: credential.identityToken,
+    nonce,
+  });
+  if (error) throw error;
   return data;
 }
 
