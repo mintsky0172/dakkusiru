@@ -53,6 +53,19 @@ export async function signUpWithEmail(email: string, password: string) {
   return data;
 }
 
+export async function verifySignupEmail(email: string, token: string) {
+  await prepareGuestTransfer(email);
+  const { data, error } = await supabase.auth.verifyOtp({ email, token, type: "email" });
+  if (error) throw error;
+  if (!data.session) throw new Error("인증을 완료하지 못했어요. 다시 시도해 주세요.");
+  return data.session;
+}
+
+export async function resendSignupEmail(email: string) {
+  const { error } = await supabase.auth.resend({ type: "signup", email });
+  if (error) throw error;
+}
+
 export async function signOut() {
   const { error } = await supabase.auth.signOut();
   if (error) throw error;

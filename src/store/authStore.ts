@@ -10,6 +10,7 @@ import {
   signInWithEmail,
   signOut,
   signUpWithEmail,
+  verifySignupEmail,
 } from "../services/authService";
 
 type UserRole = "user" | "admin";
@@ -34,6 +35,7 @@ interface AuthStore {
     email: string,
     password: string,
   ) => Promise<{ needsEmailConfirmation: boolean }>;
+  confirmSignup: (email: string, code: string) => Promise<void>;
   logout: () => Promise<void>;
   loadProfile: () => Promise<void>;
   isAdmin: () => boolean;
@@ -128,21 +130,23 @@ export const useAuthStore = create<AuthStore>((set, get) => ({
 
     try {
       const data = await signUpWithEmail(email, password);
-      const signedInUser = data.session?.user ?? null;
+      if (!data.session) return { needsEmailConfirmation: true };
 
-      set({
-        session: data.session,
-        user: signedInUser,
-        profile: null,
-      });
+      set({ session: data.session, user: data.session.user, profile: null });
+      await refreshSignedInAccount(get().loadProfile).catch(() => undefined);
+      return { needsEmailConfirmation: false };
+    } finally {
+      set({ isLoading: false });
+    }
+  },
 
-      if (signedInUser) {
-        await refreshSignedInAccount(get().loadProfile);
-      }
+  confirmSignup: async (email, code) => {
+    set({ isLoading: true });
 
-      return {
-        needsEmailConfirmation: !data.session,
-      };
+    try {
+      const session = await verifySignupEmail(email, code);
+      set({ session, user: session.user, profile: null });
+      await refreshSignedInAccount(get().loadProfile).catch(() => undefined);
     } finally {
       set({ isLoading: false });
     }

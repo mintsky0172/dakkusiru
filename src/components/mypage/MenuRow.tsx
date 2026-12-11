@@ -16,6 +16,7 @@ interface MenuRowProps {
   onPress?: () => void;
   danger?: boolean;
   rightText?: string;
+  disabled?: boolean;
 }
 
 const MenuRow = ({
@@ -24,10 +25,14 @@ const MenuRow = ({
   onPress,
   danger = false,
   rightText,
+  disabled = false,
 }: MenuRowProps) => {
   return (
     <Pressable
       onPress={onPress}
+      accessibilityRole="button"
+      accessibilityState={{ disabled }}
+      disabled={disabled}
       style={({ pressed }) => [styles.row, pressed && styles.pressed]}
     >
       <View style={styles.left}>

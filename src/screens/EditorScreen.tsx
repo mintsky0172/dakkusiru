@@ -13,9 +13,11 @@ import {
   loadDakkuByIdFromLocal,
   saveDakkuToLocal,
 } from "../services/localDakkuStorage";
+import { persistDesignImage, retainPickedDesignPhoto } from "../services/localDakkuImages";
 import { router, useFocusEffect } from "expo-router";
 import { saveCanvasToGallery } from "../utils/saveCanvasToGallery";
 import Screen from "../components/common/Screen";
+import { AppText } from "../components/common/AppText";
 import EditorTopBar from "../components/editor/EditorTopBar";
 import EditorCanvas from "../components/editor/EditorCanvas";
 import FloatingToolButtons from "../components/editor/FloatingToolButtons";
@@ -23,6 +25,8 @@ import StickerPanelSheet from "../components/editor/StickerPanelSheet";
 import BackgroundPanelSheet from "../components/editor/BackgroundPanelSheet";
 import { pickImageFromLibrary } from "../utils/pickImageFromLibrary";
 import { CanvasPhoto } from "../types/editor";
+import { DakkuCanvasSize } from "../types/savedDakku";
+import { fitDakkuCanvas } from "../utils/fitDakkuCanvas";
 import PhotoCropModal from "../components/editor/PhotoCropModal";
 import { PackKind } from "../types/shop";
 
@@ -43,18 +47,26 @@ const EditorScreen = ({ mode, dakkuId, initialPackId, initialPackKind }: EditorS
   );
   const [isBackgroundSheetVisible, setIsBackgroundSheetVisible] =
     useState(Boolean(initialPackId && initialPackKind === "background"));
-  const [currentDakkuId, setCurrentDakkuId] = useState<string>(
-    dakkuId ?? createDakkuId(),
-  );
-  const [title, setTitle] = useState("새 다꾸");
   const [hideSelectionUI, setHideSelectionUI] = useState(false);
   const [editingPhotoId, setEditingPhotoId] = useState<string | null>(null);
+  const [availableCanvasSize, setAvailableCanvasSize] = useState<DakkuCanvasSize | null>(null);
+  const [fittedCanvasSize, setFittedCanvasSize] = useState<DakkuCanvasSize>();
+  const [editorReady, setEditorReady] = useState(false);
 
   const canvasRef = useRef<ViewShot>(null);
-  const autoSavingRef = useRef(false);
+  const focusedRef = useRef(false);
+  const savingRef = useRef<Promise<boolean> | null>(null);
+  const draftRef = useRef<{
+    id: string;
+    title: string;
+    canvasSize: DakkuCanvasSize;
+    updatedAt: string | null;
+    background: ReturnType<typeof useEditorStore.getState>["background"];
+    objects: ReturnType<typeof useEditorStore.getState>["objects"];
+  } | null>(null);
 
-  const background = useEditorStore((state) => state.background);
   const objects = useEditorStore((state) => state.objects);
+  const backgroundId = useEditorStore((state) => state.background?.id);
   const selectedObjectId = useEditorStore((state) => state.selectedObjectId);
 
   const addSticker = useEditorStore((state) => state.addSticker);
@@ -78,18 +90,27 @@ const EditorScreen = ({ mode, dakkuId, initialPackId, initialPackKind }: EditorS
         item.id === editingPhotoId && item.type === "photo",
     ) ?? null;
 
-  useEffect(() => {
+  useFocusEffect(useCallback(() => {
+    if (!availableCanvasSize) return;
+    const viewport = availableCanvasSize;
+    let alive = true;
+    draftRef.current = null;
+    setEditorReady(false);
     async function initializeEditor() {
       if (mode === "new") {
         resetEditor();
-        setCurrentDakkuId(createDakkuId());
-        setTitle("새 다꾸");
+        const id = createDakkuId();
+        setFittedCanvasSize(undefined);
+        const { background, objects } = useEditorStore.getState();
+        draftRef.current = { id, title: "새 다꾸", updatedAt: null, canvasSize: viewport, background, objects };
+        setEditorReady(true);
         return;
       }
 
       if (!dakkuId) return;
 
       const savedDakku = await loadDakkuByIdFromLocal(dakkuId);
+      if (!alive) return;
 
       if (!savedDakku) {
         Alert.alert("불러오기 실패", "저장된 다꾸를 찾을 수 없어요.", [
@@ -101,15 +122,27 @@ const EditorScreen = ({ mode, dakkuId, initialPackId, initialPackKind }: EditorS
         return;
       }
 
-      setCurrentDakkuId(savedDakku.id);
-      setTitle(savedDakku.title);
+      const fitted = fitDakkuCanvas(savedDakku, viewport);
+      setFittedCanvasSize(fitted.canvasSize);
       setEditorData({
         background: savedDakku.background,
-        objects: savedDakku.objects,
+        objects: fitted.objects,
       });
+      draftRef.current = {
+        id: savedDakku.id,
+        title: savedDakku.title,
+        updatedAt: savedDakku.updatedAt,
+        canvasSize: fitted.canvasSize ?? viewport,
+        background: savedDakku.background,
+        objects: fitted.objects,
+      };
+      setEditorReady(true);
     }
-    initializeEditor();
-  }, [mode, dakkuId, resetEditor, setEditorData]);
+    void initializeEditor().catch(() => {
+      if (alive) Alert.alert("불러오기 실패", "기기에 저장된 작업을 읽지 못했어요.");
+    });
+    return () => { alive = false; draftRef.current = null; };
+  }, [mode, dakkuId, resetEditor, setEditorData, availableCanvasSize]));
 
   const handleSaveImageToGallery = async () => {
     try {
@@ -131,25 +164,40 @@ const EditorScreen = ({ mode, dakkuId, initialPackId, initialPackKind }: EditorS
     }
   };
 
-  const handleSaveDakkuLocally = async ({
+  const saveDakkuSnapshot = async ({
     silent = false,
   }: { silent?: boolean } = {}) => {
+    const draft = draftRef.current;
+    if (!draft || !focusedRef.current) return silent;
+    const { background, objects, historyPast } = useEditorStore.getState();
+    if (background === draft.background && objects === draft.objects && (silent || draft.updatedAt !== null)) {
+      if (!silent) Alert.alert("저장 완료", "내 다꾸에 저장되었어요.");
+      return true;
+    }
     try {
       let thumbnailUri: string | undefined;
 
       try {
-        thumbnailUri = await captureCanvasThumbnailWithoutSelection();
+        thumbnailUri = await persistDesignImage(await captureCanvasThumbnailWithoutSelection());
       } catch {
         thumbnailUri = undefined;
       }
 
-      await saveDakkuToLocal({
-        id: currentDakkuId,
-        title,
+      if (draftRef.current !== draft || !focusedRef.current) return silent;
+      const saved = await saveDakkuToLocal({
+        id: draft.id,
+        title: draft.title,
         background,
         objects,
+        canvasSize: draft.canvasSize,
         thumbnailUri,
+      }, {
+        expectedUpdatedAt: draft.updatedAt,
+        allowEmptyReplacement: !silent && historyPast.length > 0,
       });
+      if (draftRef.current === draft) {
+        Object.assign(draft, { updatedAt: saved.updatedAt, background, objects });
+      }
 
       if (!silent) {
         Alert.alert("저장 완료", "내 다꾸에 저장되었어요.");
@@ -167,6 +215,13 @@ const EditorScreen = ({ mode, dakkuId, initialPackId, initialPackKind }: EditorS
       }
       return false;
     }
+  };
+
+  const handleSaveDakkuLocally = (options?: { silent?: boolean }) => {
+    if (savingRef.current) return savingRef.current;
+    const task = saveDakkuSnapshot(options).finally(() => { savingRef.current = null; });
+    savingRef.current = task;
+    return task;
   };
 
   const handleBringForward = () => {
@@ -254,18 +309,7 @@ const EditorScreen = ({ mode, dakkuId, initialPackId, initialPackKind }: EditorS
     );
   };
 
-  const saveDakkuSilently = useCallback(async () => {
-    if (autoSavingRef.current) return true;
-
-    autoSavingRef.current = true;
-
-    try {
-      const ok = await handleSaveDakkuLocally({ silent: true });
-      return ok;
-    } finally {
-      autoSavingRef.current = false;
-    }
-  }, [handleSaveDakkuLocally]);
+  const saveDakkuSilently = () => handleSaveDakkuLocally({ silent: true });
 
   const latestSilentSaveRef = useRef(saveDakkuSilently);
 
@@ -275,10 +319,11 @@ const EditorScreen = ({ mode, dakkuId, initialPackId, initialPackKind }: EditorS
 
   useFocusEffect(
     useCallback(() => {
+      focusedRef.current = true;
       const appStateSubscription = AppState.addEventListener(
         "change",
         (nextState) => {
-          if (nextState === "background" || nextState === "inactive") {
+          if (nextState === "background") {
             void latestSilentSaveRef.current();
           }
         },
@@ -328,6 +373,7 @@ const EditorScreen = ({ mode, dakkuId, initialPackId, initialPackKind }: EditorS
       }
 
       return () => {
+        focusedRef.current = false;
         appStateSubscription.remove();
         backSubscription?.remove();
       };
@@ -349,7 +395,7 @@ const EditorScreen = ({ mode, dakkuId, initialPackId, initialPackKind }: EditorS
       const height = Math.max(72, Math.round(originalHeight * scale));
 
       addPhoto({
-        uri: asset.uri,
+        uri: retainPickedDesignPhoto(asset.uri),
         width,
         height,
         originalWidth,
@@ -369,30 +415,44 @@ const EditorScreen = ({ mode, dakkuId, initialPackId, initialPackKind }: EditorS
     <Screen padded={false}>
       <View style={styles.container}>
         <EditorTopBar
-          onSave={handleSaveImageToGallery}
-          onAddText={addText}
-          onSaveDakku={handleSaveDakkuLocally}
-          onBringForward={handleBringForward}
-          onSendBackward={handleSendBackward}
+          onSave={editorReady ? handleSaveImageToGallery : undefined}
+          onAddText={editorReady ? addText : undefined}
+          onSaveDakku={editorReady ? handleSaveDakkuLocally : undefined}
+          onBringForward={editorReady ? handleBringForward : undefined}
+          onSendBackward={editorReady ? handleSendBackward : undefined}
           onGoHome={handleGoHomeWithAutoSave}
-          onAddPhoto={handleAddPhoto}
+          onAddPhoto={editorReady ? handleAddPhoto : undefined}
         />
 
-        <View style={styles.canvasArea}>
-          <EditorCanvas
-            ref={canvasRef}
-            hideSelectionUI={hideSelectionUI}
-            onEditPhoto={setEditingPhotoId}
-          />
-
-          <FloatingToolButtons
-            onPressBackground={() => setIsBackgroundSheetVisible(true)}
-            onPressSticker={() => setIsStickerSheetVisible(true)}
-          />
+        <View
+          style={styles.canvasArea}
+          onLayout={({ nativeEvent: { layout: { width, height } } }) => {
+            if (width > 0 && height > 0) setAvailableCanvasSize((previous) => previous ?? { width, height });
+          }}
+        >
+          {editorReady ? (
+            <>
+              <View style={fittedCanvasSize ? [styles.fittedCanvas, fittedCanvasSize] : styles.canvasArea}>
+                <EditorCanvas
+                  ref={canvasRef}
+                  hideSelectionUI={hideSelectionUI}
+                  onEditPhoto={setEditingPhotoId}
+                />
+              </View>
+              <FloatingToolButtons
+                onPressBackground={() => setIsBackgroundSheetVisible(true)}
+                onPressSticker={() => setIsStickerSheetVisible(true)}
+              />
+            </>
+          ) : (
+            <View style={styles.loadingCanvas}>
+              <AppText>작업을 불러오는 중…</AppText>
+            </View>
+          )}
         </View>
 
         <StickerPanelSheet
-          visible={isStickerSheetVisible}
+          visible={editorReady && isStickerSheetVisible}
           initialPackId={initialPackKind === "sticker" ? initialPackId : undefined}
           onClose={() => setIsStickerSheetVisible(false)}
           onSelectSticker={({ stickerId, imageSource }) => {
@@ -401,10 +461,10 @@ const EditorScreen = ({ mode, dakkuId, initialPackId, initialPackKind }: EditorS
         />
 
         <BackgroundPanelSheet
-          visible={isBackgroundSheetVisible}
+          visible={editorReady && isBackgroundSheetVisible}
           initialPackId={initialPackKind === "background" ? initialPackId : undefined}
           onClose={() => setIsBackgroundSheetVisible(false)}
-          selectedBackgroundId={background?.id ?? null}
+          selectedBackgroundId={backgroundId ?? null}
           onSelectBackground={(item) => {
             setBackground({
               id: item.id,
@@ -447,5 +507,13 @@ const styles = StyleSheet.create({
   },
   canvasArea: {
     flex: 1,
+  },
+  fittedCanvas: {
+    alignSelf: "center",
+  },
+  loadingCanvas: {
+    flex: 1,
+    alignItems: "center",
+    justifyContent: "center",
   },
 });

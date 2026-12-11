@@ -1,18 +1,18 @@
-import { Alert, Image, Platform, Pressable, StyleSheet, TextInput, View } from "react-native";
+import { Alert, Image, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from "react-native";
 import React, { useEffect, useState } from "react";
 import * as AppleAuthentication from "expo-apple-authentication";
 import { useAuthStore } from "../store/authStore";
-import { router } from "expo-router";
+import { Link, router } from "expo-router";
 import Screen from "../components/common/Screen";
 import { AppText } from "../components/common/AppText";
 import { colors } from "../constants/colors";
 import AppButton from "../components/common/AppButton";
 import { radius, spacing } from "../constants/spacing";
+import { legalDocuments } from "../constants/legalDocuments";
 
 const LoginScreen = () => {
   const login = useAuthStore((state) => state.login);
   const loginWithApple = useAuthStore((state) => state.loginWithApple);
-  const signup = useAuthStore((state) => state.signup);
   const isLoading = useAuthStore((state) => state.isLoading);
 
   const [email, setEmail] = useState("");
@@ -46,6 +46,10 @@ const LoginScreen = () => {
       await login(email.trim(), password);
       router.back();
     } catch (error) {
+      if (error instanceof Error && "code" in error && error.code === "email_not_confirmed") {
+        router.push({ pathname: "/signup", params: { verifyEmail: email.trim() } });
+        return;
+      }
       Alert.alert(
         "로그인 실패",
         error instanceof Error ? error.message : "로그인 중 오류가 발생했어요.",
@@ -53,33 +57,15 @@ const LoginScreen = () => {
     }
   };
 
-  const handleSignup = async () => {
-    try {
-      const result = await signup(email.trim(), password);
-
-      if (result.needsEmailConfirmation) {
-        Alert.alert("가입 완료", "이메일 확인 후 로그인해 주세요.");
-        return;
-      }
-
-      Alert.alert("가입 완료", "이제 관리자 권한을 확인할 수 있어요.");
-      router.back();
-    } catch (error) {
-      Alert.alert(
-        "가입 실패",
-        error instanceof Error ? error.message : "가입 중 오류가 발생했어요.",
-      );
-    }
-  };
-
   return (
     <Screen>
-      <View style={styles.container}>
+      <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
         <AppText variant="h1" style={styles.title}>로그인</AppText>
 
         <TextInput
           value={email}
           onChangeText={setEmail}
+          autoComplete="email"
           placeholder="이메일"
           autoCapitalize="none"
           keyboardType="email-address"
@@ -90,6 +76,7 @@ const LoginScreen = () => {
         <TextInput
           value={password}
           onChangeText={setPassword}
+          autoComplete="current-password"
           placeholder="비밀번호"
           secureTextEntry
           placeholderTextColor={colors.text.muted}
@@ -124,11 +111,26 @@ const LoginScreen = () => {
           <AppButton
             label="회원가입"
             variant="secondary"
-            onPress={handleSignup}
+            onPress={() => router.push({ pathname: "/signup", params: { email: email.trim() } })}
             disabled={isLoading}
           />
         </View>
-      </View>
+        <View style={styles.legalLinks}>
+          {(["terms", "privacy"] as const).map((document) => (
+            <Link
+              key={document}
+              href={{ pathname: "/legal/[document]", params: { document } }}
+              asChild
+            >
+              <Pressable accessibilityRole="link" style={styles.legalLink}>
+                <AppText variant="small" style={styles.legalLinkText}>
+                  {legalDocuments[document].title}
+                </AppText>
+              </Pressable>
+            </Link>
+          ))}
+        </View>
+      </ScrollView>
     </Screen>
   );
 };
@@ -138,14 +140,10 @@ export default LoginScreen;
 const styles = StyleSheet.create({
   container: {
     paddingTop: spacing.xl,
+    paddingBottom: spacing.lg,
   },
   title: {
     marginBottom: spacing.md,
-  },
-  
-  description: {
-    marginTop: spacing.xs,
-    marginBottom: spacing.xl,
   },
   input: {
     minHeight: 48,
@@ -175,5 +173,21 @@ const styles = StyleSheet.create({
   },
   appleButtonDimmed: {
     opacity: 0.5,
+  },
+  legalLinks: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    justifyContent: "center",
+    columnGap: spacing.md,
+    marginTop: spacing.sm,
+  },
+  legalLink: {
+    minHeight: 44,
+    justifyContent: "center",
+    paddingHorizontal: spacing.xs,
+  },
+  legalLinkText: {
+    color: colors.text.secondary,
+    textDecorationLine: "underline",
   },
 });

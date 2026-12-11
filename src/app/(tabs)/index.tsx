@@ -45,6 +45,8 @@ const HomeScreen = () => {
     try {
       const data = await loadSavedDakkusFromLocal();
       setSavedDakkus(data);
+    } catch {
+      Alert.alert("불러오기 실패", "기기에 저장된 작업 목록을 읽지 못했어요.");
     } finally {
       setIsLoadingDakkus(false);
     }

@@ -1142,6 +1142,559 @@
           "name": "15"
         }
       ]
+    },
+    {
+      "title": "무궁화팩",
+      "category": "nature",
+      "subcategory": "hibiscus",
+      "status": "priced",
+      "coin_price": 1000,
+      "tags": [
+        "무궁화",
+        "꽃",
+        "인물",
+        "전통",
+        "동양풍"
+      ],
+      "description": "우리나라를 상징하는 꽃, 무궁화를 부드러운 색감으로 담은 스티커팩이에요.",
+      "id": "mugunghwa",
+      "include_subcategory_tag": false,
+      "preserve_file_names": true,
+      "thumbnail": "mugunghwa/thumbnail.png",
+      "archive_files": [
+        "mugunghwa/thumbnail.clip"
+      ],
+      "items": [
+        {
+          "file": "mugunghwa/1.png",
+          "name": "1"
+        },
+        {
+          "file": "mugunghwa/2.png",
+          "name": "2"
+        },
+        {
+          "file": "mugunghwa/3.png",
+          "name": "3"
+        },
+        {
+          "file": "mugunghwa/4.png",
+          "name": "4"
+        },
+        {
+          "file": "mugunghwa/5.png",
+          "name": "5"
+        },
+        {
+          "file": "mugunghwa/6.png",
+          "name": "6"
+        },
+        {
+          "file": "mugunghwa/7.png",
+          "name": "7"
+        },
+        {
+          "file": "mugunghwa/8.png",
+          "name": "8"
+        },
+        {
+          "file": "mugunghwa/9.png",
+          "name": "9"
+        },
+        {
+          "file": "mugunghwa/10.png",
+          "name": "10"
+        },
+        {
+          "file": "mugunghwa/11.png",
+          "name": "11"
+        },
+        {
+          "file": "mugunghwa/12.png",
+          "name": "12"
+        },
+        {
+          "file": "mugunghwa/13.png",
+          "name": "13"
+        },
+        {
+          "file": "mugunghwa/14.png",
+          "name": "14"
+        },
+        {
+          "file": "mugunghwa/15.png",
+          "name": "15"
+        },
+        {
+          "file": "mugunghwa/16.png",
+          "name": "16"
+        },
+        {
+          "file": "mugunghwa/17.png",
+          "name": "17"
+        },
+        {
+          "file": "mugunghwa/18.png",
+          "name": "18"
+        },
+        {
+          "file": "mugunghwa/19.png",
+          "name": "19"
+        },
+        {
+          "file": "mugunghwa/20.png",
+          "name": "20"
+        },
+        {
+          "file": "mugunghwa/21.png",
+          "name": "21"
+        },
+        {
+          "file": "mugunghwa/22.png",
+          "name": "22"
+        },
+        {
+          "file": "mugunghwa/23.png",
+          "name": "23"
+        }
+      ]
+    },
+    {
+      "title": "놀이공원 간식팩",
+      "category": "food",
+      "subcategory": "theme-park-snack",
+      "status": "priced",
+      "coin_price": 1000,
+      "tags": [
+        "놀이공원",
+        "음식",
+        "간식"
+      ],
+      "description": "놀이공원에서 만날 수 있는 달콤하고 짭짤한 간식들이 그려져 있어요.",
+      "id": "theme-park-snack",
+      "include_subcategory_tag": false,
+      "preserve_file_names": true,
+      "thumbnail": "theme-park-snack/thumbnail.png",
+      "archive_files": [
+        "theme-park-snack/thumbnail.clip"
+      ],
+      "items": [
+        {
+          "file": "theme-park-snack/1.png",
+          "name": "1"
+        },
+        {
+          "file": "theme-park-snack/2.png",
+          "name": "2"
+        },
+        {
+          "file": "theme-park-snack/3.png",
+          "name": "3"
+        },
+        {
+          "file": "theme-park-snack/4.png",
+          "name": "4"
+        },
+        {
+          "file": "theme-park-snack/5.png",
+          "name": "5"
+        },
+        {
+          "file": "theme-park-snack/6.png",
+          "name": "6"
+        },
+        {
+          "file": "theme-park-snack/7.png",
+          "name": "7"
+        },
+        {
+          "file": "theme-park-snack/8.png",
+          "name": "8"
+        },
+        {
+          "file": "theme-park-snack/9.png",
+          "name": "9"
+        },
+        {
+          "file": "theme-park-snack/10.png",
+          "name": "10"
+        },
+        {
+          "file": "theme-park-snack/11.png",
+          "name": "11"
+        },
+        {
+          "file": "theme-park-snack/12.png",
+          "name": "12"
+        },
+        {
+          "file": "theme-park-snack/13.png",
+          "name": "13"
+        },
+        {
+          "file": "theme-park-snack/14.png",
+          "name": "14"
+        },
+        {
+          "file": "theme-park-snack/15.png",
+          "name": "15"
+        }
+      ]
+    },
+    {
+      "title": "놀이공원팩",
+      "category": "object",
+      "subcategory": "theme-park",
+      "status": "priced",
+      "coin_price": 2000,
+      "tags": [
+        "놀이공원",
+        "놀이기구",
+        "캐릭터"
+      ],
+      "description": "놀이공원의 설레고 신나는 순간들이 담긴 스티커팩이에요.",
+      "id": "theme-park",
+      "include_subcategory_tag": false,
+      "preserve_file_names": true,
+      "thumbnail": "theme-park/thumbnail.png",
+      "archive_files": [
+        "theme-park/thumbnail.clip"
+      ],
+      "items": [
+        {
+          "file": "theme-park/1.png",
+          "name": "1"
+        },
+        {
+          "file": "theme-park/2.png",
+          "name": "2"
+        },
+        {
+          "file": "theme-park/3.png",
+          "name": "3"
+        },
+        {
+          "file": "theme-park/4.png",
+          "name": "4"
+        },
+        {
+          "file": "theme-park/5.png",
+          "name": "5"
+        },
+        {
+          "file": "theme-park/6.png",
+          "name": "6"
+        },
+        {
+          "file": "theme-park/7.png",
+          "name": "7"
+        },
+        {
+          "file": "theme-park/8.png",
+          "name": "8"
+        },
+        {
+          "file": "theme-park/9.png",
+          "name": "9"
+        },
+        {
+          "file": "theme-park/10.png",
+          "name": "10"
+        },
+        {
+          "file": "theme-park/11.png",
+          "name": "11"
+        },
+        {
+          "file": "theme-park/12.png",
+          "name": "12"
+        },
+        {
+          "file": "theme-park/13.png",
+          "name": "13"
+        },
+        {
+          "file": "theme-park/14.png",
+          "name": "14"
+        },
+        {
+          "file": "theme-park/15.png",
+          "name": "15"
+        },
+        {
+          "file": "theme-park/16.png",
+          "name": "16"
+        }
+      ]
+    },
+    {
+      "title": "츄러스팩",
+      "category": "food",
+      "subcategory": "churros",
+      "status": "priced",
+      "coin_price": 1500,
+      "tags": [
+        "츄러스",
+        "간식",
+        "놀이공원"
+      ],
+      "description": "놀이공원 츄러스 카트의 분위기를 그대로 담은 스티커팩이에요.",
+      "id": "churros",
+      "include_subcategory_tag": false,
+      "preserve_file_names": true,
+      "thumbnail": "churros/thumbnail.png",
+      "archive_files": [
+        "churros/thumbnail.clip"
+      ],
+      "items": [
+        {
+          "file": "churros/1.png",
+          "name": "1"
+        },
+        {
+          "file": "churros/2.png",
+          "name": "2"
+        },
+        {
+          "file": "churros/3.png",
+          "name": "3"
+        },
+        {
+          "file": "churros/4.png",
+          "name": "4"
+        },
+        {
+          "file": "churros/5.png",
+          "name": "5"
+        },
+        {
+          "file": "churros/6.png",
+          "name": "6"
+        },
+        {
+          "file": "churros/7.png",
+          "name": "7"
+        },
+        {
+          "file": "churros/8.png",
+          "name": "8"
+        },
+        {
+          "file": "churros/9.png",
+          "name": "9"
+        },
+        {
+          "file": "churros/10.png",
+          "name": "10"
+        },
+        {
+          "file": "churros/11.png",
+          "name": "11"
+        },
+        {
+          "file": "churros/12.png",
+          "name": "12"
+        },
+        {
+          "file": "churros/13.png",
+          "name": "13"
+        },
+        {
+          "file": "churros/14.png",
+          "name": "14"
+        },
+        {
+          "file": "churros/15.png",
+          "name": "15"
+        },
+        {
+          "file": "churros/16.png",
+          "name": "16"
+        },
+        {
+          "file": "churros/17.png",
+          "name": "17"
+        },
+        {
+          "file": "churros/18.png",
+          "name": "18"
+        },
+        {
+          "file": "churros/19.png",
+          "name": "19"
+        },
+        {
+          "file": "churros/20.png",
+          "name": "20"
+        },
+        {
+          "file": "churros/21.png",
+          "name": "21"
+        },
+        {
+          "file": "churros/22.png",
+          "name": "22"
+        },
+        {
+          "file": "churros/23.png",
+          "name": "23"
+        }
+      ]
+    },
+    {
+      "title": "팝콘팩",
+      "category": "food",
+      "subcategory": "popcorn",
+      "status": "priced",
+      "coin_price": 1500,
+      "tags": [
+        "팝콘",
+        "간식",
+        "놀이공원",
+        "영화관"
+      ],
+      "description": "놀이공원 팝콘 카트의 분위기를 그대로 담은 스티커팩이에요. 영화관 다꾸에도 활용 가능해요.",
+      "id": "popcorn",
+      "include_subcategory_tag": false,
+      "preserve_file_names": true,
+      "thumbnail": "popcorn/thumbnail.png",
+      "archive_files": [
+        "popcorn/thumbnail.clip"
+      ],
+      "items": [
+        {
+          "file": "popcorn/1.png",
+          "name": "1"
+        },
+        {
+          "file": "popcorn/2.png",
+          "name": "2"
+        },
+        {
+          "file": "popcorn/3.png",
+          "name": "3"
+        },
+        {
+          "file": "popcorn/4.png",
+          "name": "4"
+        },
+        {
+          "file": "popcorn/5.png",
+          "name": "5"
+        },
+        {
+          "file": "popcorn/6.png",
+          "name": "6"
+        },
+        {
+          "file": "popcorn/7.png",
+          "name": "7"
+        },
+        {
+          "file": "popcorn/8.png",
+          "name": "8"
+        },
+        {
+          "file": "popcorn/9.png",
+          "name": "9"
+        },
+        {
+          "file": "popcorn/10.png",
+          "name": "10"
+        },
+        {
+          "file": "popcorn/11.png",
+          "name": "11"
+        },
+        {
+          "file": "popcorn/12.png",
+          "name": "12"
+        },
+        {
+          "file": "popcorn/13.png",
+          "name": "13"
+        },
+        {
+          "file": "popcorn/14.png",
+          "name": "14"
+        },
+        {
+          "file": "popcorn/15.png",
+          "name": "15"
+        },
+        {
+          "file": "popcorn/16.png",
+          "name": "16"
+        },
+        {
+          "file": "popcorn/17.png",
+          "name": "17"
+        },
+        {
+          "file": "popcorn/18.png",
+          "name": "18"
+        },
+        {
+          "file": "popcorn/19.png",
+          "name": "19"
+        },
+        {
+          "file": "popcorn/20.png",
+          "name": "20"
+        },
+        {
+          "file": "popcorn/21.png",
+          "name": "21"
+        },
+        {
+          "file": "popcorn/22.png",
+          "name": "22"
+        },
+        {
+          "file": "popcorn/23.png",
+          "name": "23"
+        },
+        {
+          "file": "popcorn/24.png",
+          "name": "24"
+        },
+        {
+          "file": "popcorn/25.png",
+          "name": "25"
+        },
+        {
+          "file": "popcorn/26.png",
+          "name": "26"
+        },
+        {
+          "file": "popcorn/27.png",
+          "name": "27"
+        },
+        {
+          "file": "popcorn/28.png",
+          "name": "28"
+        },
+        {
+          "file": "popcorn/29.png",
+          "name": "29"
+        },
+        {
+          "file": "popcorn/30.png",
+          "name": "30"
+        },
+        {
+          "file": "popcorn/31.png",
+          "name": "31"
+        },
+        {
+          "file": "popcorn/32.png",
+          "name": "32"
+        },
+        {
+          "file": "popcorn/33.png",
+          "name": "33"
+        }
+      ]
     }
   ]
 }

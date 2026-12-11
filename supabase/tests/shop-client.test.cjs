@@ -220,3 +220,68 @@ test('Apple guest transfer requires a matching Apple identity even with a privat
     ['claim_guest_packs', { p_token: 'token' }],
   ]);
 });
+
+test('email signup verifies the code without losing the guest transfer', async () => {
+  const calls = [];
+  const session = { user: { id: 'member' } };
+  const api = load('services/authService.ts', {
+    'expo-apple-authentication': {},
+    'expo-crypto': {},
+    '../lib/supabase': { supabase: { auth: {
+      signUp: async options => {
+        calls.push(['signup', options]);
+        return { data: { session: null }, error: null };
+      },
+      verifyOtp: async options => {
+        calls.push(['verify', options]);
+        return { data: { session }, error: null };
+      },
+      resend: async options => {
+        calls.push(['resend', options]);
+        return { error: null };
+      },
+    } } },
+    './packAcquisitionService': { prepareGuestTransfer: async target => calls.push(['transfer', target]) },
+  });
+  const email = 'member@example.test';
+  assert.equal((await api.signUpWithEmail(email, 'password-for-test')).session, null);
+  await api.resendSignupEmail(email);
+  assert.equal(await api.verifySignupEmail(email, '001234'), session);
+  assert.deepEqual(calls, [
+    ['transfer', email],
+    ['signup', { email, password: 'password-for-test' }],
+    ['resend', { email, type: 'signup' }],
+    ['transfer', email],
+    ['verify', { email, token: '001234', type: 'email' }],
+  ]);
+});
+
+test('signup waiting for verification keeps the guest session until a verified session arrives', async () => {
+  let state;
+  const guest = { user: { id: 'guest', is_anonymous: true } };
+  const verified = { user: { id: 'member' } };
+  let packRefreshes = 0;
+  const { useAuthStore } = load('store/authStore.ts', {
+    zustand: { create: factory => {
+      state = factory(update => Object.assign(state, update), () => state);
+      return state;
+    } },
+    '../lib/supabase': { supabase: {} },
+    '../services/packAcquisitionService': { claimPendingGuestPacks: async () => { packRefreshes++; } },
+    './purchaseStore': { usePurchaseStore: { getState: () => ({ loadOwnedPackIds: async () => {} }) } },
+    './coinStore': { useCoinStore: { getState: () => ({ loadCoins: async () => {} }) } },
+    '../services/authService': {
+      signUpWithEmail: async () => ({ session: null }),
+      verifySignupEmail: async () => verified,
+      fetchMyProfile: async () => ({ id: 'member' }),
+    },
+  });
+  Object.assign(state, { session: guest, user: guest.user });
+  assert.deepEqual(await useAuthStore.signup('member@example.test', 'password-for-test'), { needsEmailConfirmation: true });
+  assert.equal(state.session, guest);
+  assert.equal(packRefreshes, 0);
+  await useAuthStore.confirmSignup('member@example.test', '001234');
+  assert.equal(state.session, verified);
+  assert.equal(packRefreshes, 1);
+  assert.equal(state.isLoading, false);
+});

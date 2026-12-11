@@ -6,7 +6,7 @@ import {
   Image,
   Pressable,
 } from "react-native";
-import React, { useMemo } from "react";
+import React, { useMemo, useRef, useState } from "react";
 import Screen from "../../components/common/Screen";
 import { AppText } from "../../components/common/AppText";
 import ProfileCard from "../../components/mypage/ProfileCard";
@@ -16,6 +16,7 @@ import { router } from "expo-router";
 import { useAuthStore } from "../../store/authStore";
 import CoinBalanceCard from "../../components/shop/CoinBalanceCard";
 import { useEffectiveCoinBalance } from "../../hooks/useEffectiveCoinBalance";
+import { backupLocalDakkus, restoreCloudDakkus } from "../../services/cloudDakkuBackup";
 
 const MyPageScreen = () => {
   const authUser = useAuthStore((state) => state.user);
@@ -23,6 +24,9 @@ const MyPageScreen = () => {
   const logout = useAuthStore((state) => state.logout);
 
   const balance = useEffectiveCoinBalance();
+  const [showCloudActions, setShowCloudActions] = useState(false);
+  const [cloudAction, setCloudAction] = useState<"backup" | "restore" | null>(null);
+  const cloudBusy = useRef(false);
 
   const isGuest = !authUser || authUser.is_anonymous === true;
   const isAdmin = !!authUser && profile?.role === "admin";
@@ -50,7 +54,49 @@ const MyPageScreen = () => {
   };
 
   const handleCloudSync = () => {
-    Alert.alert("클라우드 동기화");
+    if (isGuest) {
+      handleLogin();
+      return;
+    }
+    setShowCloudActions((shown) => !shown);
+  };
+
+  const runCloudAction = async (action: "backup" | "restore") => {
+    if (cloudBusy.current) return;
+    cloudBusy.current = true;
+    setCloudAction(action);
+    const verb = action === "backup" ? "백업" : "복원";
+    try {
+      const result = await (action === "backup" ? backupLocalDakkus() : restoreCloudDakkus());
+      if (!result.completed && !result.skipped && !result.failures.length) {
+        Alert.alert(`${verb}할 작업이 없어요`);
+        return;
+      }
+      const messages = [`${verb} ${result.completed}개`];
+      if (result.skipped) messages.push(`건너뜀 ${result.skipped}개`);
+      if (result.failures.length) {
+        messages.push(`실패 ${result.failures.length}개`);
+        messages.push(...result.failures.slice(0, 3)
+          .map(({ title, reason }) => reason ? `${title} · ${reason}` : title));
+      }
+      Alert.alert(result.failures.length ? `${verb} 결과` : `${verb} 확인 완료`, messages.join("\n"));
+    } catch (error) {
+      Alert.alert(`${verb} 실패`, error instanceof Error ? error.message : "연결을 확인한 뒤 다시 시도해 주세요.");
+    } finally {
+      cloudBusy.current = false;
+      setCloudAction(null);
+    }
+  };
+
+  const confirmBackup = () => {
+    Alert.alert(
+      "이 기기의 작업을 백업할까요?",
+      "편집 정보와 작업에 사용한 사진이 로그인한 계정의 비공개 저장소에 저장돼요.",
+      [
+        { text: "취소", style: "cancel" },
+        { text: "지금 백업", onPress: () => void runCloudAction("backup") },
+      ],
+    );
   };
 
   const handleDataManage = () => {
@@ -134,6 +180,22 @@ const MyPageScreen = () => {
               onPress={handleCloudSync}
               rightText={isGuest ? "로그인 필요" : ""}
             />
+            {showCloudActions && !isGuest ? (
+              <View style={styles.cloudActions}>
+                <MenuRow
+                  label="지금 백업"
+                  onPress={confirmBackup}
+                  disabled={cloudAction !== null}
+                  rightText={cloudAction === "backup" ? "백업 중…" : undefined}
+                />
+                <MenuRow
+                  label="이 기기로 복원"
+                  onPress={() => void runCloudAction("restore")}
+                  disabled={cloudAction !== null}
+                  rightText={cloudAction === "restore" ? "복원 중…" : undefined}
+                />
+              </View>
+            ) : null}
             <MenuRow
               label="데이터 관리"
               imageSource={require("../../../assets/icons/save.png")}
@@ -222,6 +284,10 @@ const styles = StyleSheet.create({
     marginBottom: spacing.xs,
   },
   menuGroup: {
+    gap: spacing.xs,
+  },
+  cloudActions: {
+    paddingLeft: spacing.lg,
     gap: spacing.xs,
   },
 });
