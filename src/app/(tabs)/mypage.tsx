@@ -113,10 +113,6 @@ const MyPageScreen = () => {
     Alert.alert("계정 정보");
   };
 
-  const handlePurchasedPacks = () => {
-    Alert.alert("내 스티커팩");
-  };
-
   const handleDeleteAccount = () => {
     Alert.alert("회원 탈퇴");
   };
@@ -203,9 +199,9 @@ const MyPageScreen = () => {
             />
             {!isGuest ? (
               <MenuRow
-                label="내 스티커팩"
+                label="내 스티커/배경팩"
                 imageSource={require("../../../assets/icons/heart_pink.png")}
-                onPress={handlePurchasedPacks}
+                onPress={() => router.push("/owned-sticker-packs")}
               />
             ) : null}
           </View>

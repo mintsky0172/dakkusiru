@@ -19,6 +19,7 @@ interface PackCardProps {
   title: string;
   thumbnailSource?: ImageSourcePropType;
   priceLabel?: string;
+  showPrice?: boolean;
   status?: PackStatus;
   ownStatus?: PackOwnStatus;
   selected?: boolean;
@@ -31,6 +32,7 @@ const PackCard = ({
   title,
   thumbnailSource,
   priceLabel,
+  showPrice = true,
   status = "priced",
   ownStatus = "not_owned",
   selected = false,
@@ -80,7 +82,7 @@ const PackCard = ({
         </AppText>
 
         <View style={styles.badgeRow}>
-          <View
+          {showPrice ? <View
             style={[
               styles.badge,
               status === "free" && styles.freeBadge,
@@ -102,7 +104,7 @@ const PackCard = ({
             >
               {statusText}
             </AppText>
-          </View>
+          </View> : null}
           <View
             style={[styles.badge, ownStatus === "owned" && styles.ownedBadge]}
           >
