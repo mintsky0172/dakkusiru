@@ -8,8 +8,10 @@ import {
 } from "react-native";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import ViewShot, { captureRef } from "react-native-view-shot";
+import { useAuthStore } from "../store/authStore";
 import { useEditorStore } from "../store/editorStore";
 import {
+  selectDakkuOwner,
   loadDakkuByIdFromLocal,
   saveDakkuToLocal,
 } from "../services/localDakkuStorage";
@@ -41,7 +43,12 @@ function createDakkuId() {
   return `local-${Date.now()}-${Math.random().toString(36).slice(2)}`;
 }
 
-const EditorScreen = ({ mode, dakkuId, initialPackId, initialPackKind }: EditorScreenProps) => {
+const EditorScreen = (props: EditorScreenProps) => {
+  const owner = useAuthStore(selectDakkuOwner);
+  return <AccountEditor key={owner} {...props} owner={owner} />;
+};
+
+const AccountEditor = ({ mode, dakkuId, initialPackId, initialPackKind, owner }: EditorScreenProps & { owner: string }) => {
   const [isStickerSheetVisible, setIsStickerSheetVisible] = useState(
     Boolean(initialPackId && initialPackKind === "sticker"),
   );
@@ -109,7 +116,7 @@ const EditorScreen = ({ mode, dakkuId, initialPackId, initialPackKind }: EditorS
 
       if (!dakkuId) return;
 
-      const savedDakku = await loadDakkuByIdFromLocal(dakkuId);
+      const savedDakku = await loadDakkuByIdFromLocal(dakkuId, owner);
       if (!alive) return;
 
       if (!savedDakku) {
@@ -142,7 +149,7 @@ const EditorScreen = ({ mode, dakkuId, initialPackId, initialPackKind }: EditorS
       if (alive) Alert.alert("불러오기 실패", "기기에 저장된 작업을 읽지 못했어요.");
     });
     return () => { alive = false; draftRef.current = null; };
-  }, [mode, dakkuId, resetEditor, setEditorData, availableCanvasSize]));
+  }, [mode, dakkuId, resetEditor, setEditorData, availableCanvasSize, owner]));
 
   const handleSaveImageToGallery = async () => {
     try {
@@ -192,6 +199,7 @@ const EditorScreen = ({ mode, dakkuId, initialPackId, initialPackKind }: EditorS
         canvasSize: draft.canvasSize,
         thumbnailUri,
       }, {
+        owner,
         expectedUpdatedAt: draft.updatedAt,
         allowEmptyReplacement: !silent && historyPast.length > 0,
       });
@@ -381,10 +389,11 @@ const EditorScreen = ({ mode, dakkuId, initialPackId, initialPackKind }: EditorS
   );
 
   const handleAddPhoto = async () => {
+    const draft = draftRef.current;
     try {
       const asset = await pickImageFromLibrary();
 
-      if (!asset) {
+      if (!asset || !draft || draftRef.current !== draft || selectDakkuOwner(useAuthStore.getState()) !== owner) {
         return;
       }
 

@@ -150,7 +150,7 @@ async function writeBackup(accountId: string, row: BackupRow, expectedRevision?:
 export async function backupLocalDakkus(): Promise<BackupResult> {
   const accountId = await requireAccount();
   const result: BackupResult = { completed: 0, skipped: 0, failures: [] };
-  for (const draft of await loadSavedDakkusFromLocal()) {
+  for (const draft of await loadSavedDakkusFromLocal(accountId)) {
     await requireAccount(accountId);
     const previous = draft.backup;
     // Never attach work already backed up to a different account to this account.
@@ -195,7 +195,7 @@ export async function backupLocalDakkus(): Promise<BackupResult> {
 export async function restoreCloudDakkus(): Promise<BackupResult> {
   const accountId = await requireAccount();
   const result: BackupResult = { completed: 0, skipped: 0, failures: [] };
-  const local = await loadSavedDakkusFromLocal();
+  const local = await loadSavedDakkusFromLocal(accountId);
   const pageSize = 100;
   let offset = 0;
   while (true) {

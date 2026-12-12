@@ -11,6 +11,7 @@ import { colors } from "../../constants/colors";
 import { router } from "expo-router";
 import { SavedDakku } from "../../types/savedDakku";
 import {
+  selectDakkuOwner,
   deleteDakkuFromLocal,
   loadSavedDakkusFromLocal,
   renameDakkuFromLocal,
@@ -18,6 +19,7 @@ import {
 import DakkuActionModal from "../../components/dakku/DakkuActionModal";
 import RenameDakkuModal from "../../components/dakku/RenameDakkuModal";
 import { FlashList } from "@shopify/flash-list";
+import { useAuthStore } from "../../store/authStore";
 import HomeSkeleton from "../../components/dakku/HomeSkeleton";
 
 type CreateCardItem = {
@@ -32,6 +34,11 @@ function wait(ms: number) {
 }
 
 const HomeScreen = () => {
+  const owner = useAuthStore(selectDakkuOwner);
+  return <DakkuList key={owner} owner={owner} />;
+};
+
+function DakkuList({ owner }: { owner: string }) {
   const [savedDakkus, setSavedDakkus] = useState<SavedDakku[]>([]);
   const [isLoadingDakkus, setIsLoadingDakkus] = useState(true);
   const [selectedDakku, setSelectedDakku] = useState<SavedDakku | null>(null);
@@ -43,14 +50,15 @@ const HomeScreen = () => {
     setIsLoadingDakkus(true);
 
     try {
-      const data = await loadSavedDakkusFromLocal();
+      const data = await loadSavedDakkusFromLocal(owner);
       setSavedDakkus(data);
     } catch {
+      if (owner !== selectDakkuOwner(useAuthStore.getState())) return;
       Alert.alert("불러오기 실패", "기기에 저장된 작업 목록을 읽지 못했어요.");
     } finally {
       setIsLoadingDakkus(false);
     }
-  }, []);
+  }, [owner]);
 
   useFocusEffect(
     useCallback(() => {
@@ -83,7 +91,8 @@ const HomeScreen = () => {
   const handleRenameDakku = async (title: string) => {
     if (!selectedDakku) return;
 
-    await renameDakkuFromLocal(selectedDakku.id, title);
+    if (owner !== selectDakkuOwner(useAuthStore.getState())) return;
+    await renameDakkuFromLocal(selectedDakku.id, title, owner);
     setIsRenameModalVisible(false);
     setSelectedDakku(null);
     await loadDakkus();
@@ -106,7 +115,8 @@ const HomeScreen = () => {
           text: "삭제",
           style: "destructive",
           onPress: async () => {
-            await deleteDakkuFromLocal(selectedDakku.id);
+            if (owner !== selectDakkuOwner(useAuthStore.getState())) return;
+            await deleteDakkuFromLocal(selectedDakku.id, owner);
             setSelectedDakku(null);
             await loadDakkus();
           },

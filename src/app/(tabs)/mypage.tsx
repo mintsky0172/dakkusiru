@@ -18,10 +18,12 @@ import { router, useFocusEffect } from "expo-router";
 import { useAuthStore } from "../../store/authStore";
 import CoinBalanceCard from "../../components/shop/CoinBalanceCard";
 import { useEffectiveCoinBalance } from "../../hooks/useEffectiveCoinBalance";
+import { selectDakkuOwner } from "../../services/localDakkuStorage";
 import { backupLocalDakkus, restoreCloudDakkus } from "../../services/cloudDakkuBackup";
 import { getProfileDetails, getProfilePhotoUrl } from "../../services/profileEditService";
 
 const MyPageScreen = () => {
+  const owner = useAuthStore(selectDakkuOwner);
   const authUser = useAuthStore((state) => state.user);
   const profile = useAuthStore((state) => state.profile);
   const logout = useAuthStore((state) => state.logout);
@@ -87,6 +89,7 @@ const MyPageScreen = () => {
     const verb = action === "backup" ? "백업" : "복원";
     try {
       const result = await (action === "backup" ? backupLocalDakkus() : restoreCloudDakkus());
+      if (owner !== selectDakkuOwner(useAuthStore.getState())) return;
       if (!result.completed && !result.skipped && !result.failures.length) {
         Alert.alert(`${verb}할 작업이 없어요`);
         return;
@@ -227,7 +230,7 @@ const MyPageScreen = () => {
 
           <View style={styles.menuGroup}>
             <MenuRow
-              label="새로운 스티커 제안하기"
+              label="새로운 스티커/배경 제안하기"
               imageSource={require("../../../assets/icons/idea.png")}
               onPress={handleSuggestSticker}
             />
@@ -272,6 +275,9 @@ const MyPageScreen = () => {
         />
       ) : null}
       <DataManagementSheet
+        key={owner}
+        owner={owner}
+        email={authUser?.email}
         visible={showDataManagement}
         refreshing={cloudAction === "restore"}
         onClose={() => setShowDataManagement(false)}

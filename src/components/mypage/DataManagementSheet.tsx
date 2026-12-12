@@ -1,16 +1,18 @@
 import React, { useEffect, useRef, useState } from "react";
-import { Platform, ScrollView, StyleSheet, View } from "react-native";
+import { Alert, Platform, ScrollView, StyleSheet, View } from "react-native";
 import { Image } from "expo-image";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { colors } from "../../constants/colors";
 import { layout, radius, spacing } from "../../constants/spacing";
-import { getLocalDakkuUsage } from "../../services/localDakkuStorage";
+import { claimLocalDakku, getLocalDakkuUsage, listImportableDakkus } from "../../services/localDakkuStorage";
 import { AppText } from "../common/AppText";
 import AppButton from "../common/AppButton";
 import BottomSheetHeader from "../common/BottomSheetHeader";
 import SimpleBottomSheet from "../common/SimpleBottomSheet";
 
 interface DataManagementSheetProps {
+  owner: string;
+  email?: string;
   visible: boolean;
   refreshing: boolean;
   onClose: () => void;
@@ -29,9 +31,11 @@ function formatMediaSize(bytes: number) {
   return `${value.toLocaleString("ko-KR", { maximumFractionDigits: 1 })}${units[unit]}`;
 }
 
-export default function DataManagementSheet({ visible, refreshing, onClose }: DataManagementSheetProps) {
+export default function DataManagementSheet({ owner, email, visible, refreshing, onClose }: DataManagementSheetProps) {
   const { bottom } = useSafeAreaInsets();
   const [usage, setUsage] = useState<Usage | null>(null);
+  const [importable, setImportable] = useState<Awaited<ReturnType<typeof listImportableDakkus>>>([]);
+  const [revision, setRevision] = useState(0);
   const [usageFailed, setUsageFailed] = useState(false);
   const [cacheStatus, setCacheStatus] = useState<"clearing" | "done" | "failed" | null>(null);
   const clearing = useRef(false);
@@ -41,12 +45,41 @@ export default function DataManagementSheet({ visible, refreshing, onClose }: Da
     let active = true;
     setUsage(null);
     setUsageFailed(false);
-    void getLocalDakkuUsage().then(
-      (result) => { if (active) setUsage(result); },
+    setImportable([]);
+    void Promise.all([getLocalDakkuUsage(), listImportableDakkus(owner)]).then(
+      ([result, remaining]) => {
+        if (active) {
+          setUsage(result);
+          setImportable(remaining);
+        }
+      },
       () => { if (active) setUsageFailed(true); },
     );
     return () => { active = false; };
-  }, [visible, refreshing]);
+  }, [visible, refreshing, owner, revision]);
+
+  const confirmClaim = (draft: typeof importable[number]) => {
+    Alert.alert(
+      "이 계정으로 가져올까요?",
+      `${draft.isGuest ? "가져온 작업은 게스트 목록에서 사라져요.\n" : ""}마지막 수정 · ${new Date(draft.updatedAt).toLocaleString("ko-KR")}\n${email || "현재 로그인한 계정"}에 연결하면 다른 계정으로 옮길 수 없어요. 본인의 작업만 가져와 주세요.`,
+      [
+        { text: "취소", style: "cancel" },
+        {
+          text: "가져오기",
+          onPress: async () => {
+            try {
+              await claimLocalDakku(owner, draft.id, draft.updatedAt);
+              Alert.alert("내 다꾸에 추가했어요.");
+            } catch {
+              Alert.alert("가져오지 못했어요", "계정과 작업 목록을 다시 확인해 주세요.");
+            } finally {
+              setRevision((value) => value + 1);
+            }
+          },
+        },
+      ],
+    );
+  };
 
   const clearCache = async () => {
     if (clearing.current) return;
@@ -72,15 +105,31 @@ export default function DataManagementSheet({ visible, refreshing, onClose }: Da
     : usageFailed ? "기기 저장 용량을 읽지 못했어요." : "사용량을 확인하는 중이에요…";
 
   return (
-    <SimpleBottomSheet visible={visible} onClose={close} heightRatio={0.45}>
+    <SimpleBottomSheet visible={visible} onClose={close} heightRatio={importable.length ? 0.72 : 0.45}>
       <View style={styles.header}>
         <BottomSheetHeader title="데이터 관리" />
       </View>
       <ScrollView contentContainerStyle={[styles.content, { paddingBottom: bottom + spacing.md }]}>
         <View style={styles.usage}>
-          <AppText variant="title">이 기기의 다꾸</AppText>
+          <AppText variant="title">{owner === "guest" ? "게스트 다꾸" : "이 기기에 저장한 내 다꾸"}</AppText>
           <AppText variant="caption" style={styles.description}>{summary}</AppText>
         </View>
+        {importable.length > 0 && (
+          <View style={styles.cache}>
+            <AppText variant="title">이전 다꾸 가져오기</AppText>
+            <AppText variant="caption" style={styles.description}>
+              이 기기에서 만든 게스트 작업과 계정 정보가 없는 이전 작업을 가져올 수 있어요.
+            </AppText>
+            {importable.map((draft, index) => (
+              <AppButton
+                key={draft.id}
+                label={`${draft.isGuest ? "게스트" : "이전 작업"} ${index + 1} · ${new Date(draft.updatedAt).toLocaleString("ko-KR")}`}
+                variant="secondary"
+                onPress={() => confirmClaim(draft)}
+              />
+            ))}
+          </View>
+        )}
         {Platform.OS !== "web" && (
           <View style={styles.cache}>
             <AppButton

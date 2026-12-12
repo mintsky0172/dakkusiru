@@ -70,16 +70,17 @@ function makeServer() {
   };
 }
 
-function makeDevice(name, server, user = { id: 'owner', is_anonymous: false }) {
+function makeDevice(name, server, user = { id: 'owner', is_anonymous: false }, initial = null) {
   const files = new Map();
-  let saved = null;
+  let saved = initial;
   const storage = load('services/localDakkuStorage.ts', {
     '@react-native-async-storage/async-storage': { default: {
       getItem: async () => saved,
       setItem: async (_key, value) => { saved = value; },
     } },
     'expo-crypto': crypto,
-    './localDakkuImages': { resolveDesignImageUri: uri => uri },
+    '../store/authStore': { useAuthStore: { getState: () => ({ user }) } },
+    './localDakkuImages': { resolveDesignImageUri: uri => uri, getLocalDesignImageSize: () => 1 },
   });
   class File {
     constructor(...parts) { this.uri = parts.join('/'); }
@@ -204,6 +205,7 @@ test('an automatic save cannot replace a populated draft with an empty canvas or
 });
 
 test('an unreadable local manifest is never overwritten during a later save', async () => {
+  const user = { id: 'owner' };
   const corrupted = '{"unfinished":';
   let wrote = false;
   const storage = load('services/localDakkuStorage.ts', {
@@ -212,8 +214,80 @@ test('an unreadable local manifest is never overwritten during a later save', as
       setItem: async () => { wrote = true; },
     } },
     'expo-crypto': crypto,
-    './localDakkuImages': { resolveDesignImageUri: uri => uri },
+    '../store/authStore': { useAuthStore: { getState: () => ({ user }) } },
+    './localDakkuImages': { resolveDesignImageUri: uri => uri, getLocalDesignImageSize: () => 1 },
   });
   await assert.rejects(storage.saveDakkuToLocal({ id: 'new', title: '새 작업', background: null, objects: [] }));
   assert.equal(wrote, false);
+});
+
+test('one device isolates accounts, guest drafts, stale saves and cloud backups', async () => {
+  const server = makeServer();
+  const user = { id: 'admin', is_anonymous: false };
+  const device = makeDevice('shared', server, user);
+  const input = { id: 'same', title: '관리자', background: null, objects: [] };
+  const admin = await device.saveDakkuToLocal(input);
+  const pending = device.saveDakkuToLocal({ ...admin, title: 'late' });
+  user.id = 'second';
+  await assert.rejects(pending, /계정/);
+  assert.equal(await device.loadDakkuByIdFromLocal(input.id), null);
+  assert.deepEqual(await device.getLocalDakkuUsage(), { count: 0, mediaBytes: 0 });
+  await assert.rejects(device.saveDakkuToLocal(admin), /계정/);
+  await device.renameDakkuFromLocal(input.id, 'hidden');
+  await device.deleteDakkuFromLocal(input.id);
+  await device.saveDakkuToLocal({ ...input, title: '두 번째' });
+  assert.equal((await device.backupLocalDakkus()).completed, 1);
+  assert.equal(server.rows.get('second/same').document.title, '두 번째');
+  user.is_anonymous = true;
+  assert.deepEqual(await device.loadSavedDakkusFromLocal(), []);
+  await device.saveDakkuToLocal({ ...input, title: '게스트' });
+  user.is_anonymous = false;
+  user.id = 'admin';
+  assert.equal((await device.loadDakkuByIdFromLocal(input.id)).title, '관리자');
+  assert.equal((await device.restoreCloudDakkus()).completed, 0);
+  await device.clearAllLocalDakkus();
+  user.id = 'second';
+  assert.equal((await device.loadDakkuByIdFromLocal(input.id)).title, '두 번째');
+  user.is_anonymous = true;
+  assert.equal((await device.loadDakkuByIdFromLocal(input.id)).title, '게스트');
+});
+
+test('old backups stay with their owner and unassigned drafts require a single explicit claim', async () => {
+  const user = { id: 'second', is_anonymous: false };
+  const legacy = { id: 'old', title: '사진', objects: [photo], updatedAt: '2026-01-01', createdAt: '2026-01-01' };
+  const saved = JSON.stringify([legacy, { ...legacy, id: 'known', backup: { accountId: 'admin' } }]);
+  const device = makeDevice('shared', makeServer(), user, saved);
+  assert.deepEqual(await device.loadSavedDakkusFromLocal(), []);
+  assert.deepEqual(await device.listImportableDakkus('second'), [{ id: 'old', updatedAt: legacy.updatedAt, isGuest: false }]);
+  assert.equal((await device.backupLocalDakkus()).completed, 0);
+  user.is_anonymous = true;
+  await assert.rejects(device.claimLocalDakku('guest', 'old', legacy.updatedAt));
+  user.is_anonymous = false;
+  user.id = 'admin';
+  await assert.rejects(device.claimLocalDakku('second', 'old', legacy.updatedAt));
+  assert.equal((await device.loadDakkuByIdFromLocal('known')).title, legacy.title);
+  await device.claimLocalDakku('admin', 'old', legacy.updatedAt);
+  assert.deepEqual((await device.loadDakkuByIdFromLocal('old')).objects, [photo]);
+  user.id = 'second';
+  await assert.rejects(device.claimLocalDakku('second', 'old', legacy.updatedAt));
+  assert.deepEqual(await device.loadSavedDakkusFromLocal(), []);
+});
+
+test('guest work can be moved once to the chosen account after login', async () => {
+  const user = { id: 'anonymous', is_anonymous: true };
+  const device = makeDevice('shared', makeServer(), user);
+  const draft = await device.saveDakkuToLocal({ id: 'guest-work', title: '사진', objects: [photo], background: null });
+  user.is_anonymous = false;
+  user.id = 'account';
+  assert.deepEqual(await device.loadSavedDakkusFromLocal(), []);
+  assert.deepEqual(await device.listImportableDakkus(user.id), [
+    { id: draft.id, updatedAt: draft.updatedAt, isGuest: true },
+  ]);
+  await device.claimLocalDakku(user.id, draft.id, draft.updatedAt);
+  assert.deepEqual((await device.loadDakkuByIdFromLocal(draft.id)).objects, [photo]);
+  user.id = 'another';
+  assert.deepEqual(await device.listImportableDakkus(user.id), []);
+  await assert.rejects(device.claimLocalDakku(user.id, draft.id, draft.updatedAt));
+  user.is_anonymous = true;
+  assert.deepEqual(await device.loadSavedDakkusFromLocal(), []);
 });

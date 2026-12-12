@@ -2,6 +2,25 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { SavedDakku } from "../types/savedDakku";
 import { randomUUID } from "expo-crypto";
 import { getLocalDesignImageSize, resolveDesignImageUri } from "./localDakkuImages";
+import { useAuthStore } from "../store/authStore";
+
+type LocalDraft = SavedDakku & { ownerId?: string };
+
+export function selectDakkuOwner({ user }: ReturnType<typeof useAuthStore.getState>) {
+  return user && !user.is_anonymous ? user.id : "guest";
+}
+
+function currentOwner() {
+  return selectDakkuOwner(useAuthStore.getState());
+}
+
+function checkOwner(expected: string) {
+  if (expected !== currentOwner()) throw new Error("계정이 변경됐어요. 다시 열어 주세요.");
+}
+
+function ownerOf(item: Pick<LocalDraft, "ownerId" | "backup">) {
+  return item.ownerId ?? item.backup?.accountId;
+}
 
 const STORAGE_KEY = "dakku_siru_saved_dakkus";
 let pendingWrite: Promise<unknown> = Promise.resolve();
@@ -11,9 +30,10 @@ function nextUpdatedAt(previous?: string) {
   return new Date(Math.max(Date.now(), (previousTime || 0) + 1)).toISOString();
 }
 
-function changeSavedDakkus<T>(change: (items: SavedDakku[]) => T) {
+function updateManifest<T>(owner: string, change: (items: LocalDraft[]) => T) {
   const task = pendingWrite.then(async () => {
-    const items = await getAllSavedDakkus();
+    const items = await readManifest();
+    checkOwner(owner);
     const result = change(items);
     await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(items));
     return result;
@@ -22,16 +42,34 @@ function changeSavedDakkus<T>(change: (items: SavedDakku[]) => T) {
   return task;
 }
 
-async function getAllSavedDakkus(): Promise<SavedDakku[]> {
+function changeSavedDakkus<T>(change: (items: SavedDakku[]) => T, owner = currentOwner()) {
+  return updateManifest(owner, (items) => {
+    const scoped = items.filter((item) => ownerOf(item) === owner);
+    const others = items.filter((item) => ownerOf(item) !== owner);
+    const result = change(scoped);
+    items.length = 0;
+    for (const item of scoped) items.push({ ...item, ownerId: owner });
+    for (const item of others) items.push(item);
+    return result;
+  });
+}
+
+async function readManifest(): Promise<LocalDraft[]> {
   const raw = await AsyncStorage.getItem(STORAGE_KEY);
 
   if (!raw) return [];
 
-  const items: SavedDakku[] = JSON.parse(raw);
+  const items: LocalDraft[] = JSON.parse(raw);
   if (!Array.isArray(items) || items.some((item) => !Array.isArray(item?.objects))) {
     throw new Error("기기에 저장된 작업 목록을 읽지 못했어요.");
   }
-  return items.map((item) => ({
+  return items;
+}
+
+async function getAllSavedDakkus(owner = currentOwner()): Promise<SavedDakku[]> {
+  const items = await readManifest();
+  checkOwner(owner);
+  return items.filter((item) => ownerOf(item) === owner).map((item) => ({
     ...item,
     thumbnailUri: item.thumbnailUri ? resolveDesignImageUri(item.thumbnailUri) : undefined,
     objects: item.objects.map((object) => object.type === "photo"
@@ -45,8 +83,11 @@ export async function saveDakkuToLocal(
     createdAt?: string;
     updatedAt?: string;
   },
-  options?: { expectedUpdatedAt: string | null; allowEmptyReplacement?: boolean },
+  options?: { expectedUpdatedAt: string | null; allowEmptyReplacement?: boolean; owner?: string },
 ): Promise<SavedDakku> {
+  const owner = options?.owner ?? currentOwner();
+  const source = ownerOf(dakku);
+  if (source && source !== owner) throw new Error("다른 계정의 작업은 저장할 수 없어요.");
   return changeSavedDakkus((items) => {
     const index = items.findIndex((item) => item.id === dakku.id);
     const existing = items[index];
@@ -57,8 +98,9 @@ export async function saveDakkuToLocal(
       throw new Error("레이어를 전부 지운 작업은 저장 버튼으로 확인한 뒤 저장할 수 있어요.");
     }
     const now = nextUpdatedAt(existing?.updatedAt);
-    const next: SavedDakku = {
+    const next: LocalDraft = {
       ...dakku,
+      ownerId: owner,
       thumbnailUri: dakku.thumbnailUri ?? existing?.thumbnailUri,
       backup: existing?.backup ?? dakku.backup,
       createdAt: existing?.createdAt ?? dakku.createdAt ?? now,
@@ -67,15 +109,40 @@ export async function saveDakkuToLocal(
     if (index === -1) items.unshift(next);
     else items[index] = next;
     return next;
-  });
+  }, owner);
 }
 
-export async function loadSavedDakkusFromLocal(): Promise<SavedDakku[]> {
-  const savedDakkus = await getAllSavedDakkus();
+export async function loadSavedDakkusFromLocal(owner = currentOwner()): Promise<SavedDakku[]> {
+  const savedDakkus = await getAllSavedDakkus(owner);
 
   return savedDakkus.sort(
     (a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime(),
   );
+}
+
+function canImport(item: LocalDraft) {
+  return !item.backup && (!item.ownerId || item.ownerId === "guest");
+}
+
+export async function listImportableDakkus(owner: string) {
+  if (owner === "guest") return [];
+  const items = await readManifest();
+  checkOwner(owner);
+  return items.filter(canImport).map(({ id, updatedAt, ownerId }) => ({
+    id, updatedAt, isGuest: ownerId === "guest",
+  }));
+}
+
+export async function claimLocalDakku(owner: string, id: string, updatedAt: string) {
+  if (owner === "guest") throw new Error("로그인 후 가져올 수 있어요.");
+  return updateManifest(owner, (items) => {
+    const draft = items.find((item) => canImport(item) && item.id === id && item.updatedAt === updatedAt);
+    if (!draft) throw new Error("이미 가져온 작업이거나 작업이 변경됐어요.");
+    if (items.some((item) => ownerOf(item) === owner && item.id === id)) {
+      draft.id = `local-${randomUUID()}`;
+    }
+    draft.ownerId = owner;
+  });
 }
 
 export async function getLocalDakkuUsage() {
@@ -95,30 +162,31 @@ export async function getLocalDakkuUsage() {
 
 export async function loadDakkuByIdFromLocal(
   id: string,
+  owner = currentOwner(),
 ): Promise<SavedDakku | null> {
-  const savedDakkus = await getAllSavedDakkus();
+  const savedDakkus = await getAllSavedDakkus(owner);
   return savedDakkus.find((item) => item.id === id) ?? null;
 }
 
-export async function deleteDakkuFromLocal(id: string) {
+export async function deleteDakkuFromLocal(id: string, owner = currentOwner()) {
   await changeSavedDakkus((items) => {
     const index = items.findIndex((item) => item.id === id);
     if (index !== -1) items.splice(index, 1);
-  });
+  }, owner);
 }
 
 export async function clearAllLocalDakkus() {
   await changeSavedDakkus((items) => { items.length = 0; });
 }
 
-export async function renameDakkuFromLocal(id: string, title: string) {
+export async function renameDakkuFromLocal(id: string, title: string, owner = currentOwner()) {
   await changeSavedDakkus((items) => {
     const item = items.find((draft) => draft.id === id);
     if (item) {
       item.title = title;
       item.updatedAt = nextUpdatedAt(item.updatedAt);
     }
-  });
+  }, owner);
 }
 
 export async function recordDakkuBackup(draft: SavedDakku, backup: NonNullable<SavedDakku["backup"]>) {
@@ -127,7 +195,7 @@ export async function recordDakkuBackup(draft: SavedDakku, backup: NonNullable<S
     if (current && current.createdAt === draft.createdAt && current.backup?.revision === draft.backup?.revision) {
       current.backup = backup;
     }
-  });
+  }, backup.accountId);
 }
 
 export async function mergeRestoredDakku(draft: SavedDakku, backup: NonNullable<SavedDakku["backup"]>) {
@@ -151,5 +219,5 @@ export async function mergeRestoredDakku(draft: SavedDakku, backup: NonNullable<
       backup,
     });
     return true;
-  });
+  }, backup.accountId);
 }
