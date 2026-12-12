@@ -5,18 +5,20 @@ import {
   View,
 } from "react-native";
 import { Image as ExpoImage } from "expo-image";
-import React from "react";
+import React, { useState } from "react";
 import { MoreHorizontal } from "lucide-react-native";
 import IconButton from "../common/IconButton";
 import { AppText } from "../common/AppText";
 import { colors } from "../../constants/colors";
 import { radius, spacing } from "../../constants/spacing";
 import { theme } from "../../constants/theme";
+import { SavedDakku } from "../../types/savedDakku";
+import DakkuPreview from "./DakkuPreview";
 
 interface DakkuCardProps {
   title?: string;
   dateLabel?: string;
-  thumbnailSource?: ImageSourcePropType;
+  draft?: SavedDakku;
   onPress?: () => void;
   onMenuPress?: () => void;
   isCreateCard?: boolean;
@@ -27,7 +29,7 @@ interface DakkuCardProps {
 const DakkuCard = ({
   title,
   dateLabel,
-  thumbnailSource,
+  draft,
   onPress,
   onMenuPress,
   isCreateCard = false,
@@ -72,17 +74,7 @@ const DakkuCard = ({
       style={({ pressed }) => [styles.card, pressed && styles.pressed]}
     >
       <View style={styles.thumbnailWrapper}>
-        {thumbnailSource ? (
-          <ExpoImage
-            source={thumbnailSource}
-            style={styles.thumbnail}
-            contentFit="cover"
-            cachePolicy="memory-disk"
-            recyclingKey={getImageRecyclingKey(thumbnailSource)}
-          />
-        ) : (
-          <View style={styles.thumbnailPlaceholder} />
-        )}
+        {draft && <DakkuThumbnail key={`${draft.id}:${draft.updatedAt}`} draft={draft} />}
       </View>
 
       <View style={styles.metaRow}>
@@ -111,16 +103,18 @@ const DakkuCard = ({
 
 export default DakkuCard;
 
-function getImageRecyclingKey(source: ImageSourcePropType) {
-  if (typeof source === "number") return String(source);
-  if (Array.isArray(source)) {
-    return source
-      .map((item) => ("uri" in item ? item.uri : ""))
-      .filter(Boolean)
-      .join("|");
-  }
-
-  return "uri" in source ? source.uri : undefined;
+function DakkuThumbnail({ draft }: { draft: SavedDakku }) {
+  const [failed, setFailed] = useState(false);
+  if (!draft.thumbnailUri || failed) return <DakkuPreview draft={draft} />;
+  return (
+    <ExpoImage
+      source={{ uri: draft.thumbnailUri }}
+      style={styles.thumbnail}
+      contentFit="contain"
+      cachePolicy="memory-disk"
+      onError={() => setFailed(true)}
+    />
+  );
 }
 
 const styles = StyleSheet.create({
@@ -146,10 +140,6 @@ const styles = StyleSheet.create({
   thumbnail: {
     width: "100%",
     height: "100%",
-  },
-  thumbnailPlaceholder: {
-    flex: 1,
-    backgroundColor: colors.background.subtle,
   },
   metaRow: {
     alignSelf: "stretch",

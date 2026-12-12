@@ -33,7 +33,7 @@ export function designImageContentType(name: string) {
 }
 
 export async function designImageHash(bytes: ArrayBuffer) {
-  const hash = await digest(CryptoDigestAlgorithm.SHA256, bytes);
+  const hash = await digest(CryptoDigestAlgorithm.SHA256, new Uint8Array(bytes));
   return Array.from(new Uint8Array(hash), (byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 

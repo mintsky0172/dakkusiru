@@ -189,9 +189,7 @@ const HomeScreen = () => {
         <DakkuCard
           title={item.title}
           dateLabel={formatDateLabel(item.updatedAt)}
-          thumbnailSource={
-            item.thumbnailUri ? { uri: item.thumbnailUri } : undefined
-          }
+          draft={item}
           onPress={() => handlePressDakku(item.id)}
           onMenuPress={() => handlePressMenu(item)}
         />

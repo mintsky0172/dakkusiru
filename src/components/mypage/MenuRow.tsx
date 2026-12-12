@@ -13,6 +13,7 @@ import { colors } from "../../constants/colors";
 interface MenuRowProps {
   label: string;
   imageSource?: ImageSourcePropType;
+  showDot?: boolean;
   onPress?: () => void;
   danger?: boolean;
   rightText?: string;
@@ -22,6 +23,7 @@ interface MenuRowProps {
 const MenuRow = ({
   label,
   imageSource,
+  showDot = false,
   onPress,
   danger = false,
   rightText,
@@ -39,7 +41,7 @@ const MenuRow = ({
         {imageSource ? (
           <Image source={imageSource} style={styles.icon} />
         ) : (
-          <View style={styles.iconPlaceholder} />
+          <View style={showDot ? styles.dot : styles.iconPlaceholder} />
         )}
 
         <AppText
@@ -95,6 +97,13 @@ const styles = StyleSheet.create({
     height: 20,
     borderRadius: 10,
     backgroundColor: colors.background.subtle,
+  },
+  dot: {
+    width: 6,
+    height: 6,
+    marginHorizontal: 7,
+    borderRadius: 3,
+    backgroundColor: colors.text.primary,
   },
   normalText: {
     color: colors.text.primary,

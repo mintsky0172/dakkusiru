@@ -163,7 +163,7 @@ const MyPageScreen = () => {
           description={profileDescription}
           subDescription={!isGuest ? authUser?.email : undefined}
           imageSource={require("../../../assets/images/default_profile.png")}
-          actionLabel={isGuest ? "로그인" : "계정 정보 보기"}
+          actionLabel={isGuest ? "로그인" : "프로필 편집"}
           onPressAction={isGuest ? handleLogin : handleAccountInfo}
           onPressSecondaryAction={!isGuest ? handleLogout : undefined}
         />
@@ -184,12 +184,14 @@ const MyPageScreen = () => {
               <View style={styles.cloudActions}>
                 <MenuRow
                   label="지금 백업"
+                  showDot
                   onPress={confirmBackup}
                   disabled={cloudAction !== null}
                   rightText={cloudAction === "backup" ? "백업 중…" : undefined}
                 />
                 <MenuRow
                   label="이 기기로 복원"
+                  showDot
                   onPress={() => void runCloudAction("restore")}
                   disabled={cloudAction !== null}
                   rightText={cloudAction === "restore" ? "복원 중…" : undefined}
