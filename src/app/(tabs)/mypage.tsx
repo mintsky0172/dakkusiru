@@ -6,18 +6,20 @@ import {
   Image,
   Pressable,
 } from "react-native";
-import React, { useMemo, useRef, useState } from "react";
+import React, { useCallback, useMemo, useRef, useState } from "react";
 import Screen from "../../components/common/Screen";
 import { AppText } from "../../components/common/AppText";
 import ProfileCard from "../../components/mypage/ProfileCard";
+import ProfileEditSheet from "../../components/mypage/ProfileEditSheet";
 import MenuRow from "../../components/mypage/MenuRow";
 import DataManagementSheet from "../../components/mypage/DataManagementSheet";
 import { spacing } from "../../constants/spacing";
-import { router } from "expo-router";
+import { router, useFocusEffect } from "expo-router";
 import { useAuthStore } from "../../store/authStore";
 import CoinBalanceCard from "../../components/shop/CoinBalanceCard";
 import { useEffectiveCoinBalance } from "../../hooks/useEffectiveCoinBalance";
 import { backupLocalDakkus, restoreCloudDakkus } from "../../services/cloudDakkuBackup";
+import { getProfileDetails, getProfilePhotoUrl } from "../../services/profileEditService";
 
 const MyPageScreen = () => {
   const authUser = useAuthStore((state) => state.user);
@@ -26,12 +28,27 @@ const MyPageScreen = () => {
 
   const balance = useEffectiveCoinBalance();
   const [showCloudActions, setShowCloudActions] = useState(false);
+  const [editingProfile, setEditingProfile] = useState(false);
+  const [avatarImage, setAvatarImage] = useState<{ path: string; url: string } | null>(null);
   const [showDataManagement, setShowDataManagement] = useState(false);
   const [cloudAction, setCloudAction] = useState<"backup" | "restore" | null>(null);
   const cloudBusy = useRef(false);
 
   const isGuest = !authUser || authUser.is_anonymous === true;
   const isAdmin = !!authUser && profile?.role === "admin";
+  const { nickname, avatarPath } = getProfileDetails(isGuest ? null : authUser);
+  const avatar = avatarImage && avatarPath === avatarImage.path
+    ? { uri: avatarImage.url }
+    : require("../../../assets/images/default_profile.png");
+
+  useFocusEffect(useCallback(() => {
+    if (!avatarPath) return;
+    let active = true;
+    void getProfilePhotoUrl(avatarPath).then((url) => {
+      if (active) setAvatarImage({ path: avatarPath, url });
+    }).catch(() => undefined);
+    return () => { active = false; };
+  }, [avatarPath]));
 
   const handlePressCharge = () => {
     router.push("/coin");
@@ -109,10 +126,6 @@ const MyPageScreen = () => {
     Alert.alert("문의하기");
   };
 
-  const handleAccountInfo = () => {
-    Alert.alert("계정 정보");
-  };
-
   const handleDeleteAccount = () => {
     Alert.alert("회원 탈퇴");
   };
@@ -123,7 +136,7 @@ const MyPageScreen = () => {
     }
     return "";
   }, [isGuest]);
-  const profileName = isGuest ? "게스트" : isAdmin ? "관리자" : "닉네임입니다";
+  const profileName = isGuest ? "게스트" : nickname || (isAdmin ? "관리자" : "닉네임을 설정해 주세요");
 
   return (
     <Screen>
@@ -156,9 +169,9 @@ const MyPageScreen = () => {
           name={profileName}
           description={profileDescription}
           subDescription={!isGuest ? authUser?.email : undefined}
-          imageSource={require("../../../assets/images/default_profile.png")}
+          imageSource={avatar}
           actionLabel={isGuest ? "로그인" : "프로필 편집"}
-          onPressAction={isGuest ? handleLogin : handleAccountInfo}
+          onPressAction={isGuest ? handleLogin : () => setEditingProfile(true)}
           onPressSecondaryAction={!isGuest ? handleLogout : undefined}
         />
 
@@ -249,6 +262,15 @@ const MyPageScreen = () => {
           </View>
         </View>
       </ScrollView>
+      {editingProfile && authUser && !isGuest ? (
+        <ProfileEditSheet
+          key={authUser.id}
+          userId={authUser.id}
+          initialNickname={nickname}
+          avatar={avatar}
+          onClose={() => setEditingProfile(false)}
+        />
+      ) : null}
       <DataManagementSheet
         visible={showDataManagement}
         refreshing={cloudAction === "restore"}
