@@ -28,6 +28,17 @@ export function resolveDesignImageUri(uri: string) {
   return name ? new File(Paths.document, directoryName, name).uri : uri;
 }
 
+export function getLocalDesignImageSize(uri: string): number {
+  // Older drafts stored their thumbnails as inline base64 images.
+  const prefix = uri.match(/^data:image\/[^;,]+;base64,/);
+  if (prefix) {
+    const padding = uri.endsWith("==") ? 2 : uri.endsWith("=") ? 1 : 0;
+    return Math.max(0, Math.floor((uri.length - prefix[0].length) * 3 / 4) - padding);
+  }
+  if (Platform.OS === "web" || !uri.startsWith("file://")) return 0;
+  return new File(uri).size ?? 0;
+}
+
 export function designImageContentType(name: string) {
   return imageTypes[name.split(".").pop() as ImageExtension];
 }

@@ -1,7 +1,7 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { SavedDakku } from "../types/savedDakku";
 import { randomUUID } from "expo-crypto";
-import { resolveDesignImageUri } from "./localDakkuImages";
+import { getLocalDesignImageSize, resolveDesignImageUri } from "./localDakkuImages";
 
 const STORAGE_KEY = "dakku_siru_saved_dakkus";
 let pendingWrite: Promise<unknown> = Promise.resolve();
@@ -76,6 +76,21 @@ export async function loadSavedDakkusFromLocal(): Promise<SavedDakku[]> {
   return savedDakkus.sort(
     (a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime(),
   );
+}
+
+export async function getLocalDakkuUsage() {
+  const drafts = await getAllSavedDakkus();
+  const imageUris = new Set<string>();
+  for (const draft of drafts) {
+    if (draft.thumbnailUri) imageUris.add(draft.thumbnailUri);
+    for (const object of draft.objects) {
+      if (object.type === "photo") imageUris.add(object.uri);
+    }
+  }
+
+  let mediaBytes = 0;
+  for (const uri of imageUris) mediaBytes += getLocalDesignImageSize(uri);
+  return { count: drafts.length, mediaBytes };
 }
 
 export async function loadDakkuByIdFromLocal(

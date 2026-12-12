@@ -11,6 +11,7 @@ import Screen from "../../components/common/Screen";
 import { AppText } from "../../components/common/AppText";
 import ProfileCard from "../../components/mypage/ProfileCard";
 import MenuRow from "../../components/mypage/MenuRow";
+import DataManagementSheet from "../../components/mypage/DataManagementSheet";
 import { spacing } from "../../constants/spacing";
 import { router } from "expo-router";
 import { useAuthStore } from "../../store/authStore";
@@ -25,6 +26,7 @@ const MyPageScreen = () => {
 
   const balance = useEffectiveCoinBalance();
   const [showCloudActions, setShowCloudActions] = useState(false);
+  const [showDataManagement, setShowDataManagement] = useState(false);
   const [cloudAction, setCloudAction] = useState<"backup" | "restore" | null>(null);
   const cloudBusy = useRef(false);
 
@@ -97,10 +99,6 @@ const MyPageScreen = () => {
         { text: "지금 백업", onPress: () => void runCloudAction("backup") },
       ],
     );
-  };
-
-  const handleDataManage = () => {
-    Alert.alert("데이터 관리");
   };
 
   const handleSuggestSticker = () => {
@@ -201,7 +199,7 @@ const MyPageScreen = () => {
             <MenuRow
               label="데이터 관리"
               imageSource={require("../../../assets/icons/save.png")}
-              onPress={handleDataManage}
+              onPress={() => setShowDataManagement(true)}
             />
             {!isGuest ? (
               <MenuRow
@@ -255,6 +253,11 @@ const MyPageScreen = () => {
           </View>
         </View>
       </ScrollView>
+      <DataManagementSheet
+        visible={showDataManagement}
+        refreshing={cloudAction === "restore"}
+        onClose={() => setShowDataManagement(false)}
+      />
     </Screen>
   );
 };
