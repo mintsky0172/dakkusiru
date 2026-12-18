@@ -121,14 +121,6 @@ const MyPageScreen = () => {
     );
   };
 
-  const handleSuggestSticker = () => {
-    Alert.alert("스티커 제안하기");
-  };
-
-  const handleContact = () => {
-    Alert.alert("문의하기");
-  };
-
   const handleDeleteAccount = () => {
     Alert.alert("회원 탈퇴");
   };
@@ -232,12 +224,17 @@ const MyPageScreen = () => {
             <MenuRow
               label="새로운 스티커/배경 제안하기"
               imageSource={require("../../../assets/icons/idea.png")}
-              onPress={handleSuggestSticker}
+              onPress={() => router.push("/support?mode=suggest")}
             />
             <MenuRow
               label="문의하기"
+              imageSource={require("../../../assets/icons/question.png")}
+              onPress={() => router.push("/support?mode=inquiry")}
+            />
+            <MenuRow
+              label="내 제안 및 문의 내역"
               imageSource={require("../../../assets/icons/mail.png")}
-              onPress={handleContact}
+              onPress={() => router.push("/support")}
             />
           </View>
 

@@ -1,4 +1,4 @@
-import { Pressable, StyleSheet, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import React from "react";
 import { useAuthStore } from "../../store/authStore";
 import Screen from "../../components/common/Screen";
@@ -78,7 +78,7 @@ const AdminHomeScreen = () => {
         </View>
       </View>
 
-      <View style={styles.menuList}>
+      <ScrollView contentContainerStyle={styles.menuList}>
         <AdminMenuCard
           title="팩 관리"
           description="등록된 스티커팩/배경팩을 확인하고 수정해요."
@@ -91,7 +91,13 @@ const AdminHomeScreen = () => {
           buttonLabel="팩 등록하기"
           onPress={() => router.push("/admin/pack-form")}
         />
-      </View>
+        <AdminMenuCard
+          title="제안 및 문의"
+          description="접수 내용을 확인하고 답변과 처리 상태를 관리해요."
+          buttonLabel="제안 및 문의 보기"
+          onPress={() => router.push("/support?mode=admin")}
+        />
+      </ScrollView>
     </Screen>
   );
 };
