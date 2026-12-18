@@ -10,6 +10,7 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 import ViewShot, { captureRef } from "react-native-view-shot";
 import { useAuthStore } from "../store/authStore";
 import { useEditorStore } from "../store/editorStore";
+import { considerDakkuReview, scheduleDakkuReview } from "../services/dakkuReview";
 import {
   selectDakkuOwner,
   loadDakkuByIdFromLocal,
@@ -62,6 +63,7 @@ const AccountEditor = ({ mode, dakkuId, initialPackId, initialPackKind, owner }:
 
   const canvasRef = useRef<ViewShot>(null);
   const focusedRef = useRef(false);
+  const cancelReview = useRef<(() => void) | undefined>(undefined);
   const savingRef = useRef<Promise<boolean> | null>(null);
   const draftRef = useRef<{
     id: string;
@@ -203,11 +205,22 @@ const AccountEditor = ({ mode, dakkuId, initialPackId, initialPackKind, owner }:
         expectedUpdatedAt: draft.updatedAt,
         allowEmptyReplacement: !silent && historyPast.length > 0,
       });
+      const firstSave = mode === "new" && draft.updatedAt === null;
       if (draftRef.current === draft) {
+        if (firstSave) considerDakkuReview(owner);
         Object.assign(draft, { updatedAt: saved.updatedAt, background, objects });
       }
 
-      if (!silent) {
+      if (!silent && firstSave && __DEV__ && Platform.OS === "ios") {
+        Alert.alert("저장 완료", "내 다꾸에 저장되었어요.", [{
+          text: "확인",
+          onPress: () => {
+            if (focusedRef.current && draftRef.current === draft) {
+              cancelReview.current = scheduleDakkuReview(owner);
+            }
+          },
+        }]);
+      } else if (!silent) {
         Alert.alert("저장 완료", "내 다꾸에 저장되었어요.");
       }
 
@@ -382,6 +395,7 @@ const AccountEditor = ({ mode, dakkuId, initialPackId, initialPackKind, owner }:
 
       return () => {
         focusedRef.current = false;
+        cancelReview.current?.();
         appStateSubscription.remove();
         backSubscription?.remove();
       };

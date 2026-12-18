@@ -21,6 +21,7 @@ import RenameDakkuModal from "../../components/dakku/RenameDakkuModal";
 import { FlashList } from "@shopify/flash-list";
 import { useAuthStore } from "../../store/authStore";
 import HomeSkeleton from "../../components/dakku/HomeSkeleton";
+import { scheduleDakkuReview } from "../../services/dakkuReview";
 
 type CreateCardItem = {
   id: "create-card";
@@ -63,7 +64,8 @@ function DakkuList({ owner }: { owner: string }) {
   useFocusEffect(
     useCallback(() => {
       void loadDakkus();
-    }, [loadDakkus]),
+      return scheduleDakkuReview(owner);
+    }, [loadDakkus, owner]),
   );
 
   const handlePressDakku = (id: string) => {

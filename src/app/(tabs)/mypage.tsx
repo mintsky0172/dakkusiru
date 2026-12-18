@@ -1,5 +1,6 @@
 import {
   Alert,
+  Platform,
   StyleSheet,
   ScrollView,
   View,
@@ -19,6 +20,7 @@ import { useAuthStore } from "../../store/authStore";
 import CoinBalanceCard from "../../components/shop/CoinBalanceCard";
 import { useEffectiveCoinBalance } from "../../hooks/useEffectiveCoinBalance";
 import { selectDakkuOwner } from "../../services/localDakkuStorage";
+import { testAppleReview } from "../../services/dakkuReview";
 import { backupLocalDakkus, restoreCloudDakkus } from "../../services/cloudDakkuBackup";
 import { getProfileDetails, getProfilePhotoUrl } from "../../services/profileEditService";
 
@@ -35,6 +37,7 @@ const MyPageScreen = () => {
   const [showDataManagement, setShowDataManagement] = useState(false);
   const [cloudAction, setCloudAction] = useState<"backup" | "restore" | null>(null);
   const cloudBusy = useRef(false);
+  const [reviewStatus, setReviewStatus] = useState<string>();
 
   const isGuest = !authUser || authUser.is_anonymous === true;
   const isAdmin = !!authUser && profile?.role === "admin";
@@ -236,6 +239,23 @@ const MyPageScreen = () => {
               imageSource={require("../../../assets/icons/mail.png")}
               onPress={() => router.push("/support")}
             />
+            {__DEV__ && Platform.OS === "ios" && (
+              <MenuRow
+                label="Apple 리뷰 창 테스트"
+                showDot
+                rightText={reviewStatus}
+                disabled={reviewStatus === "요청 중"}
+                onPress={() => {
+                  setReviewStatus("요청 중");
+                  void testAppleReview().then(setReviewStatus).catch(() => setReviewStatus("요청 실패"));
+                }}
+              />
+            )}
+            {__DEV__ && Platform.OS === "ios" && reviewStatus === "요청 전달됨" && (
+              <AppText variant="caption">
+                창이 뜨지 않으면 설정 → 앱 → App Store에서 ‘앱 내 평가 및 리뷰’가 켜져 있는지 확인해 주세요.
+              </AppText>
+            )}
           </View>
 
           <View style={styles.section}>
